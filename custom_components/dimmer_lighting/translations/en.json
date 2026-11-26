@@ -125,13 +125,13 @@
             "hold_event_type": "Hold event type",
             "click_brightness": "Click brightness",
             "double_click_brightness": "Double-click brightness",
-            "hold_dim_amount": "Brightness reduction on hold",
+            "hold_dim_amount": "Hold acknowledgement dip",
             "hold_off_delay_seconds": "Hold-off delay / fade duration",
             "fade_out_on_hold": "Fade down during hold-off delay"
           },
           "data_description": {
             "entity_id": "Choose an event entity and make sure its event type names below match its event_types attribute.",
-            "hold_dim_amount": "In wait-then-off mode, subtract this from click brightness before the delay. Ignored in fade mode.",
+            "hold_dim_amount": "Briefly set dimmers to click brightness minus this amount, then restore their previous states as hold feedback.",
             "hold_off_delay_seconds": "Wait this long before an abrupt off, or use it as the fade duration when fade is enabled.",
             "fade_out_on_hold": "Use the light transition to fade from the current dimmer level to off over the configured duration."
           }
@@ -145,7 +145,7 @@
             "hold_event_type": "Hold event type",
             "click_brightness": "Click brightness",
             "double_click_brightness": "Double-click brightness",
-            "hold_dim_amount": "Brightness reduction on hold",
+            "hold_dim_amount": "Hold acknowledgement dip",
             "hold_off_delay_seconds": "Hold-off delay / fade duration",
             "fade_out_on_hold": "Fade down during hold-off delay"
           }
