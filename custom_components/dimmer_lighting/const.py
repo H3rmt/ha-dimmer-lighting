@@ -23,3 +23,5 @@ CONF_BUTTON_DOUBLE_BRIGHTNESS = "double_click_brightness"
 CONF_BUTTON_HOLD_DIM_AMOUNT = "hold_dim_amount"
 CONF_BUTTON_HOLD_OFF_DELAY_SECONDS = "hold_off_delay_seconds"
 CONF_BUTTON_FADE_OUT_ON_HOLD = "fade_out_on_hold"
+
+BUTTON_TOGGLE_MARGIN_PCT = 1.0

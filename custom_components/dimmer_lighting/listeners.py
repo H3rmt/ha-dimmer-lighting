@@ -16,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import (
+    BUTTON_TOGGLE_MARGIN_PCT,
     CONF_BUTTON_DOUBLE_BRIGHTNESS,
     CONF_BUTTON_EVENT_TYPE_CLICK,
     CONF_BUTTON_EVENT_TYPE_DOUBLE,
@@ -38,6 +39,16 @@ def _brightness_percent(state: State | None) -> float | None:
     if brightness is None:
         return None
     return round(float(brightness) * 100 / 255, 1)
+
+
+def should_turn_zone_off(
+    active_brightnesses_pct: list[float], target_brightness_pct: float
+) -> bool:
+    """Toggle the zone off when any active dimmer is at or above target - 1%."""
+    return any(
+        brightness_pct >= target_brightness_pct - BUTTON_TOGGLE_MARGIN_PCT
+        for brightness_pct in active_brightnesses_pct
+    )
 
 
 def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -90,22 +101,23 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
         @callback
         def _button_changed(event: Event[EventStateChangedData]) -> None:
-            """Log a button event entity update when debugging is enabled."""
-            if not debug_enabled:
-                return
-
+            """Handle a button event entity update."""
             new_state = event.data["new_state"]
             if new_state is None:
                 return
 
             event_type = new_state.attributes.get("event_type")
-            _DEBUG_LOGGER.info(
-                "Zone %s button update: entity=%s state=%s event_type=%s",
-                zone_name,
-                event.data["entity_id"],
-                new_state.state,
-                new_state.attributes.get("event_type"),
-            )
+            if debug_enabled:
+                _DEBUG_LOGGER.info(
+                    "Zone %s button event received: entity=%s state=%s event_type=%s",
+                    zone_name,
+                    event.data["entity_id"],
+                    new_state.state,
+                    event_type,
+                )
+
+            if event_type is None:
+                return
 
             button = buttons_by_entity[event.data["entity_id"]]
             if event_type == button.data[CONF_BUTTON_EVENT_TYPE_CLICK]:
@@ -124,20 +136,14 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 )
                 return
 
-            if debug_enabled:
-                _DEBUG_LOGGER.info(
-                    "Zone %s applying button brightness %s%% to dimmers %s",
-                    zone_name,
-                    brightness_pct,
-                    dimmer_entities,
-                )
             hass.async_create_task(
-                _set_dimmer_brightness(
+                _apply_button_level(
                     hass,
                     dimmer_entities,
                     brightness_pct,
                     zone_name=zone_name,
                     event_context=event.context,
+                    debug_enabled=debug_enabled,
                 )
             )
 
@@ -146,23 +152,54 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
 
 
-async def _set_dimmer_brightness(
+async def _apply_button_level(
     hass: HomeAssistant,
     dimmer_entities: list[str],
     brightness_pct: float,
     *,
     zone_name: str,
     event_context: Context,
+    debug_enabled: bool,
 ) -> None:
-    """Apply a configured button level to the zone's dimmer lights."""
-    try:
-        await hass.services.async_call(
-            "light",
-            "turn_on",
-            {"entity_id": dimmer_entities, "brightness_pct": brightness_pct},
-            blocking=True,
-            context=event_context,
+    """Toggle off near/above the requested level, otherwise set that level."""
+    active_brightnesses = {}
+    for entity_id in dimmer_entities:
+        state = hass.states.get(entity_id)
+        if state is None or state.state != "on":
+            continue
+        current_brightness_pct = _brightness_percent(state)
+        if current_brightness_pct is not None:
+            active_brightnesses[entity_id] = current_brightness_pct
+
+    turn_off = should_turn_zone_off(list(active_brightnesses.values()), brightness_pct)
+
+    if debug_enabled:
+        _DEBUG_LOGGER.info(
+            "Zone %s button decision: target=%s%% active=%s margin=%s%% action=%s",
+            zone_name,
+            brightness_pct,
+            active_brightnesses,
+            BUTTON_TOGGLE_MARGIN_PCT,
+            "turn_off" if turn_off else "set_brightness",
         )
+
+    try:
+        if turn_off:
+            await hass.services.async_call(
+                "light",
+                "turn_off",
+                {"entity_id": dimmer_entities},
+                blocking=True,
+                context=event_context,
+            )
+        else:
+            await hass.services.async_call(
+                "light",
+                "turn_on",
+                {"entity_id": dimmer_entities, "brightness_pct": brightness_pct},
+                blocking=True,
+                context=event_context,
+            )
     except HomeAssistantError:
         _LOGGER.exception(
             "Zone %s failed to set dimmers %s to %s%%",
