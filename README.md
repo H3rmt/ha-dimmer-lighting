@@ -31,10 +31,14 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - `config_flow.py` creates a zone and exposes zone options.
 - `subentries/` contains the shared form logic and separate dimmer, light, and
   button forms.
-- `listeners.py` subscribes to entity changes and routes button events.
-- `button_actions.py` decides what each button event means and manages hold
-  timing.
-- `light_actions.py` contains the Home Assistant light/scene service calls.
+- `listeners.py` subscribes to entity changes and routes them to the controller.
+- `zone_controller.py` orders button/dimmer decisions, light mapping, and dimmer
+  synchronization.
+- `button_controller.py` handles button toggle, hold, and timer behavior.
+- `curves.py` contains the pure dimmer-to-light curve calculations.
+- `light_mapping.py` applies per-light ranges and the increase-only policy.
+- `light_actions.py` contains the Home Assistant light service wrappers.
+- `hold_feedback.py` snapshots/restores dimmers for the brief hold acknowledgement.
 - `__init__.py` owns config-entry setup and runtime data.
 
 ## Development status
@@ -47,8 +51,10 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
   a 1-percentage-point margin (and at higher levels)
 - [x] Hold briefly dips dimmers to acknowledge the event, restores their prior
   states, then waits to turn off or uses Home Assistant's built-in fade transition
-- [ ] Dimmer synchronization and light brightness mapping
-- [ ] Tests and diagnostics
+- [x] Dimmer synchronization and light brightness mapping
+- [x] Brightness increases only brighten mapped lights; decreases apply the mapped target
+- [x] Curve and button-toggle tests
+- [ ] Integration diagnostics
 
 When zone debugging is enabled, diagnostic messages use the
 `custom_components.dimmer_lighting.debug` logger and appear in Home Assistant's

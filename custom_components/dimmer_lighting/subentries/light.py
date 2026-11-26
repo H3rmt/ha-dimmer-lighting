@@ -31,7 +31,7 @@ CREATE_SCHEMA = probatio.Schema(
         probatio.Required(CONF_NAME): selector.TextSelector(),
         probatio.Required(CONF_ENTITY_ID): entity_selector("light"),
         probatio.Required(CONF_RANGE_START, default=0): number_selector(0, 100),
-        probatio.Required(CONF_RANGE_END, default=100): number_selector(0, 100),
+        probatio.Required(CONF_RANGE_END, default=100): number_selector(0, 120),
         probatio.Required(CONF_CURVE, default="linear"): CURVE_SELECTOR,
         probatio.Required(CONF_LIGHT_BRIGHTNESS_MIN, default=2): number_selector(
             1, 100
@@ -45,7 +45,7 @@ RECONFIGURE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_ENTITY_ID): entity_selector("light"),
         probatio.Required(CONF_RANGE_START, default=0): number_selector(0, 100),
-        probatio.Required(CONF_RANGE_END, default=100): number_selector(0, 100),
+        probatio.Required(CONF_RANGE_END, default=100): number_selector(0, 120),
         probatio.Required(CONF_CURVE, default="linear"): CURVE_SELECTOR,
         probatio.Required(CONF_LIGHT_BRIGHTNESS_MIN, default=2): number_selector(
             1, 100
