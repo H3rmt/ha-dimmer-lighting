@@ -35,3 +35,21 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [ ] Button event handling
 - [ ] Python brightness mapping and light service calls
 - [ ] Tests and diagnostics
+
+## Developer tooling
+
+The `uv.lock` file pins the development environment. Install it with:
+
+```sh
+uv sync --locked
+```
+
+Run the checks with:
+
+```sh
+uv run ruff check .
+uv run ruff format --check .
+uv run ty check custom_components/dimmer_lighting
+```
+
+GitHub Actions runs these checks for pushes and pull requests.

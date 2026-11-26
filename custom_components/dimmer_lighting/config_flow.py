@@ -4,7 +4,6 @@ from typing import Any, ClassVar
 from uuid import uuid4
 
 import probatio
-
 from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
@@ -37,7 +36,6 @@ from .const import (
     SUBENTRY_LIGHT,
 )
 
-
 CURVE_OPTIONS = [
     selector.SelectOptionDict(label="Linear", value="linear"),
     selector.SelectOptionDict(label="Square", value="square"),
@@ -46,11 +44,9 @@ CURVE_OPTIONS = [
 ]
 
 
-def _entity_selector(entity_domain: str) -> selector.EntitySelector:
+def _entity_selector(entity_domain: str):
     """Create a single-entity selector for the requested domain."""
-    return selector.EntitySelector(
-        selector.EntitySelectorConfig(domain=entity_domain)
-    )
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=entity_domain))
 
 
 def _number_selector(
@@ -58,7 +54,7 @@ def _number_selector(
     maximum: int,
     *,
     unit: str = "%",
-) -> selector.NumberSelector:
+):
     """Create an integer slider selector."""
     return selector.NumberSelector(
         selector.NumberSelectorConfig(
@@ -84,17 +80,17 @@ DIMMER_CREATE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_NAME): selector.TextSelector(),
         probatio.Required(CONF_ENTITY_ID): _entity_selector("light"),
-        probatio.Required(
-            CONF_DIMMER_TURN_ON_BRIGHTNESS, default=20
-        ): _number_selector(1, 100),
+        probatio.Required(CONF_DIMMER_TURN_ON_BRIGHTNESS, default=20): _number_selector(
+            1, 100
+        ),
     }
 )
 DIMMER_RECONFIGURE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_ENTITY_ID): _entity_selector("light"),
-        probatio.Required(
-            CONF_DIMMER_TURN_ON_BRIGHTNESS, default=20
-        ): _number_selector(1, 100),
+        probatio.Required(CONF_DIMMER_TURN_ON_BRIGHTNESS, default=20): _number_selector(
+            1, 100
+        ),
     }
 )
 
@@ -105,12 +101,12 @@ LIGHT_CREATE_SCHEMA = probatio.Schema(
         probatio.Required(CONF_RANGE_START, default=0): _number_selector(0, 100),
         probatio.Required(CONF_RANGE_END, default=100): _number_selector(0, 100),
         probatio.Required(CONF_CURVE, default="linear"): CURVE_SELECTOR,
-        probatio.Required(
-            CONF_LIGHT_BRIGHTNESS_MIN, default=2
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_LIGHT_BRIGHTNESS_MAX, default=100
-        ): _number_selector(1, 100),
+        probatio.Required(CONF_LIGHT_BRIGHTNESS_MIN, default=2): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_LIGHT_BRIGHTNESS_MAX, default=100): _number_selector(
+            1, 100
+        ),
     }
 )
 LIGHT_RECONFIGURE_SCHEMA = probatio.Schema(
@@ -119,12 +115,12 @@ LIGHT_RECONFIGURE_SCHEMA = probatio.Schema(
         probatio.Required(CONF_RANGE_START, default=0): _number_selector(0, 100),
         probatio.Required(CONF_RANGE_END, default=100): _number_selector(0, 100),
         probatio.Required(CONF_CURVE, default="linear"): CURVE_SELECTOR,
-        probatio.Required(
-            CONF_LIGHT_BRIGHTNESS_MIN, default=2
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_LIGHT_BRIGHTNESS_MAX, default=100
-        ): _number_selector(1, 100),
+        probatio.Required(CONF_LIGHT_BRIGHTNESS_MIN, default=2): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_LIGHT_BRIGHTNESS_MAX, default=100): _number_selector(
+            1, 100
+        ),
     }
 )
 
@@ -141,15 +137,15 @@ BUTTON_CREATE_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_BUTTON_EVENT_TYPE_HOLD, default="hold"
         ): selector.TextSelector(),
-        probatio.Required(
-            CONF_BUTTON_SINGLE_BRIGHTNESS, default=20
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_DOUBLE_BRIGHTNESS, default=80
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_HOLD_DIM_AMOUNT, default=15
-        ): _number_selector(0, 100),
+        probatio.Required(CONF_BUTTON_SINGLE_BRIGHTNESS, default=20): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_BUTTON_DOUBLE_BRIGHTNESS, default=80): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_BUTTON_HOLD_DIM_AMOUNT, default=15): _number_selector(
+            0, 100
+        ),
         probatio.Required(
             CONF_BUTTON_HOLD_OFF_DELAY_SECONDS, default=30
         ): _number_selector(0, 300, unit="seconds"),
@@ -170,15 +166,15 @@ BUTTON_RECONFIGURE_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_BUTTON_EVENT_TYPE_HOLD, default="hold"
         ): selector.TextSelector(),
-        probatio.Required(
-            CONF_BUTTON_SINGLE_BRIGHTNESS, default=20
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_DOUBLE_BRIGHTNESS, default=80
-        ): _number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_HOLD_DIM_AMOUNT, default=15
-        ): _number_selector(0, 100),
+        probatio.Required(CONF_BUTTON_SINGLE_BRIGHTNESS, default=20): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_BUTTON_DOUBLE_BRIGHTNESS, default=80): _number_selector(
+            1, 100
+        ),
+        probatio.Required(CONF_BUTTON_HOLD_DIM_AMOUNT, default=15): _number_selector(
+            0, 100
+        ),
         probatio.Required(
             CONF_BUTTON_HOLD_OFF_DELAY_SECONDS, default=30
         ): _number_selector(0, 300, unit="seconds"),
