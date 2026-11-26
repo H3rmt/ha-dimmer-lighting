@@ -9,6 +9,7 @@ dependencies = []
 [dependency-groups]
 dev = [
     "homeassistant==2026.11.3",
+    "pytest",
     "ruff",
     "ty",
 ]

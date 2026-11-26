@@ -43,12 +43,14 @@ The `uv.lock` file pins the development environment. Install it with:
 uv sync --locked
 ```
 
-Run the checks with:
+Run tests, lint, formatting, and type checks with:
 
 ```sh
+uv run pytest
 uv run ruff check .
 uv run ruff format --check .
 uv run ty check custom_components/dimmer_lighting
 ```
 
-GitHub Actions runs these checks for pushes and pull requests.
+GitHub Actions runs pytest separately from the lint and type checks on pushes
+and pull requests.
