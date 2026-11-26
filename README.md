@@ -1,9 +1,8 @@
 # Dimmer Lighting
 
 A Home Assistant custom integration for configuring dimmer-to-light brightness
-mapping. This repository currently contains the integration scaffold: its setup
-and options flows store the per-zone configuration in Home Assistant. Event
-handling and light control are not implemented yet.
+mapping. Each **Dimmer Lighting** config entry represents one zone. Its child
+config subentries describe that zone's dimmers, lights, and buttons.
 
 ## Home Assistant compatibility
 
@@ -16,14 +15,22 @@ Copy `custom_components/dimmer_lighting` into the Home Assistant configuration
 directory's `custom_components/` directory, then restart Home Assistant. Add
 **Dimmer Lighting** from **Settings → Devices & services → Add integration**.
 
-Each config entry represents one room or lighting setup. Its **Configure**
-option edits the selected entities and brightness settings.
+After creating a zone, add subitems to it:
+
+- **Dimmer** — one light entity whose brightness controls the zone.
+- **Light** — one light entity (or a light-group entity) with its own dimmer
+  range, curve, and output-brightness limits.
+- **Button** — one event entity with event-type, brightness, hold, and optional
+  fade-down settings.
+
+All dimmers in the zone drive its configured lights; buttons in that zone act on
+its dimmers. These are configuration subentries, not synthetic HA devices.
 
 ## Development status
 
-- [x] Config flow for a named lighting setup
-- [x] Options flow for entity selections and brightness settings
-- [x] Config-entry setup/unload lifecycle
+- [x] One config entry per named zone
+- [x] Repeatable dimmer, light, and button config subentries
+- [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [ ] Dimmer state-change handling
 - [ ] Button event handling
 - [ ] Python brightness mapping and light service calls

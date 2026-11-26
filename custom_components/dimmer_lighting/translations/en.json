@@ -2,73 +2,145 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a lighting setup",
-        "description": "Create one setup for a room or lighting zone. Adjust brightness behavior after setup using Configure.",
+        "title": "Create a lighting zone",
+        "description": "One Dimmer Lighting entry represents one zone. Add its dimmers, lights, and buttons as subitems after setup.",
         "data": {
-          "name": "Setup name",
-          "dimmer_entities": "Dimmer lights",
-          "background_lights": "Background lights",
-          "main_lights": "Main lights",
-          "work_lights": "Work lights",
-          "button_events": "Button event entities"
-        },
-        "data_description": {
-          "dimmer_entities": "Lights whose brightness controls the selected lighting groups.",
-          "button_events": "Optional event entities for button controls. Available event types can be changed in Configure."
+          "name": "Zone name"
         }
       }
     },
     "error": {
-      "invalid_name": "Enter a setup name.",
-      "no_dimmers": "Select at least one dimmer light.",
-      "no_lighting_targets": "Select at least one background, main, or work light."
+      "invalid_name": "Enter a zone name."
     },
     "abort": {
-      "already_configured": "A setup with this name already exists."
+      "already_configured": "A zone with this name already exists."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Lighting setup options",
-        "description": "Choose the entities and brightness mapping for this setup.",
-        "data": {
-          "dimmer_entities": "Dimmer lights",
-          "background_lights": "Background lights",
-          "main_lights": "Main lights",
-          "work_lights": "Work lights",
-          "button_events": "Button event entities",
-          "background_max": "Background range end",
-          "main_start": "Main range start",
-          "main_end": "Main range end",
-          "work_start": "Work range start",
-          "work_end": "Work range end",
-          "background_curve": "Background brightness curve",
-          "main_curve": "Main brightness curve",
-          "work_curve": "Work brightness curve",
-          "turn_on_brightness": "Fallback turn-on brightness",
-          "button_brightness": "Click brightness",
-          "button_double_brightness": "Double-click brightness",
-          "hold_off_delay_seconds": "Hold-off delay",
-          "click_event_type": "Click event type",
-          "double_click_event_type": "Double-click event type",
-          "hold_event_type": "Hold event type"
+  "config_subentries": {
+    "dimmer": {
+      "entry_type": "Dimmer",
+      "initiate_flow": {
+        "user": "Add dimmer",
+        "reconfigure": "Edit dimmer"
+      },
+      "step": {
+        "user": {
+          "title": "Add a dimmer",
+          "description": "Add one dimmer light to this zone.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Dimmer light",
+            "turn_on_brightness": "Fallback turn-on brightness"
+          },
+          "data_description": {
+            "turn_on_brightness": "Used when the dimmer turns on without reporting a brightness."
+          }
         },
-        "data_description": {
-          "background_max": "Dimmer percentage at which background lights reach full brightness; set to 0 to disable.",
-          "main_start": "Dimmer percentage at which main lights switch on.",
-          "main_end": "Dimmer percentage at which main lights reach full brightness.",
-          "work_start": "Dimmer percentage at which work lights switch on.",
-          "work_end": "Dimmer percentage at which work lights reach full brightness.",
-          "turn_on_brightness": "Used when a dimmer turns on without reporting brightness.",
-          "button_events": "Optional event entities. The event type names must match their event_types attributes.",
-          "hold_off_delay_seconds": "Wait after a hold event before turning the linked dimmers off."
+        "reconfigure": {
+          "title": "Edit dimmer",
+          "data": {
+            "entity_id": "Dimmer light",
+            "turn_on_brightness": "Fallback turn-on brightness"
+          }
         }
+      },
+      "error": {
+        "invalid_name": "Enter a name.",
+        "entity_already_configured": "This dimmer is already in the zone."
       }
     },
-    "error": {
-      "no_dimmers": "Select at least one dimmer light.",
-      "no_lighting_targets": "Select at least one background, main, or work light."
+    "light": {
+      "entry_type": "Light",
+      "initiate_flow": {
+        "user": "Add light",
+        "reconfigure": "Edit light"
+      },
+      "step": {
+        "user": {
+          "title": "Add a light",
+          "description": "Add one light or light group and configure how its brightness follows the zone dimmers.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Light or light group",
+            "range_start": "Dimmer range start",
+            "range_end": "Dimmer range end",
+            "curve": "Brightness curve",
+            "brightness_min": "Minimum output brightness",
+            "brightness_max": "Maximum output brightness"
+          },
+          "data_description": {
+            "range_start": "Dimmer percentage at which this light begins to turn on.",
+            "range_end": "Dimmer percentage at which this light reaches its maximum brightness.",
+            "brightness_min": "Lowest output brightness used at the start of the range.",
+            "brightness_max": "Highest output brightness used at the end of the range."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit light mapping",
+          "data": {
+            "entity_id": "Light or light group",
+            "range_start": "Dimmer range start",
+            "range_end": "Dimmer range end",
+            "curve": "Brightness curve",
+            "brightness_min": "Minimum output brightness",
+            "brightness_max": "Maximum output brightness"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name.",
+        "entity_already_configured": "This light is already in the zone.",
+        "invalid_range": "The range end and maximum brightness must be greater than their start and minimum values."
+      }
+    },
+    "button": {
+      "entry_type": "Button",
+      "initiate_flow": {
+        "user": "Add button",
+        "reconfigure": "Edit button"
+      },
+      "step": {
+        "user": {
+          "title": "Add a button",
+          "description": "Add one event entity. Its button actions apply to the dimmers in this zone.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Button event entity",
+            "click_event_type": "Click event type",
+            "double_click_event_type": "Double-click event type",
+            "hold_event_type": "Hold event type",
+            "click_brightness": "Click brightness",
+            "double_click_brightness": "Double-click brightness",
+            "hold_dim_amount": "Brightness reduction on hold",
+            "hold_off_delay_seconds": "Hold-off delay",
+            "fade_out_on_hold": "Fade down during hold-off delay"
+          },
+          "data_description": {
+            "entity_id": "Choose an event entity and make sure its event type names below match its event_types attribute.",
+            "hold_dim_amount": "Percentage to subtract from the click brightness while held.",
+            "hold_off_delay_seconds": "How long to wait after a hold before the zone dimmers turn off.",
+            "fade_out_on_hold": "When enabled, gradually dim the zone during the hold-off delay instead of waiting and then switching off abruptly."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit button",
+          "data": {
+            "entity_id": "Button event entity",
+            "click_event_type": "Click event type",
+            "double_click_event_type": "Double-click event type",
+            "hold_event_type": "Hold event type",
+            "click_brightness": "Click brightness",
+            "double_click_brightness": "Double-click brightness",
+            "hold_dim_amount": "Brightness reduction on hold",
+            "hold_off_delay_seconds": "Hold-off delay",
+            "fade_out_on_hold": "Fade down during hold-off delay"
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name.",
+        "entity_already_configured": "This button is already in the zone."
+      }
     }
   }
 }
