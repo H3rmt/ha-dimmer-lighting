@@ -2,7 +2,7 @@
 
 import pytest
 
-from custom_components.dimmer_lighting.listeners import (
+from custom_components.dimmer_lighting.button_actions import (
     hold_start_brightness_pct,
     should_turn_zone_off,
 )

@@ -26,6 +26,17 @@ After creating a zone, add subitems to it:
 All dimmers in the zone drive its configured lights; buttons in that zone act on
 its dimmers. These are configuration subentries, not synthetic HA devices.
 
+## Code layout
+
+- `config_flow.py` creates a zone and exposes zone options.
+- `subentries/` contains the shared form logic and separate dimmer, light, and
+  button forms.
+- `listeners.py` subscribes to entity changes and routes button events.
+- `button_actions.py` decides what each button event means and manages hold
+  timing.
+- `light_actions.py` contains the Home Assistant light/scene service calls.
+- `__init__.py` owns config-entry setup and runtime data.
+
 ## Development status
 
 - [x] One config entry per named zone
