@@ -32,7 +32,8 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [x] Repeatable dimmer, light, and button config subentries
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [x] Optional per-zone logging for dimmer changes and button events
-- [ ] Dimmer synchronization, button actions, and light brightness mapping
+- [x] Click and double-click events set the zone dimmers to their configured levels
+- [ ] Dimmer synchronization, hold/fade behavior, and light brightness mapping
 - [ ] Tests and diagnostics
 
 When zone debugging is enabled, diagnostic messages use the
