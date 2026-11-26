@@ -31,9 +31,8 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [x] One config entry per named zone
 - [x] Repeatable dimmer, light, and button config subentries
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
-- [ ] Dimmer state-change handling
-- [ ] Button event handling
-- [ ] Python brightness mapping and light service calls
+- [x] Optional per-zone logging for dimmer changes and button events
+- [ ] Dimmer synchronization, button actions, and light brightness mapping
 - [ ] Tests and diagnostics
 
 ## Developer tooling

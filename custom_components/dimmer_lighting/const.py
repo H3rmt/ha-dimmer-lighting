@@ -1,6 +1,7 @@
 """Constants for Dimmer Lighting."""
 
 DOMAIN = "dimmer_lighting"
+CONF_DEBUG = "debug"
 
 SUBENTRY_DIMMER = "dimmer"
 SUBENTRY_LIGHT = "light"

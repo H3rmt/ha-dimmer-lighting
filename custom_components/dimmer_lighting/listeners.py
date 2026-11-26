@@ -1,0 +1,94 @@
+"""State listeners for a Dimmer Lighting zone."""
+
+import logging
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_ENTITY_ID
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.helpers.event import async_track_state_change_event
+
+from .const import SUBENTRY_BUTTON, SUBENTRY_DIMMER
+
+_LOGGER = logging.getLogger(__name__)
+
+
+def _brightness_percent(state: State | None) -> float | None:
+    """Return a light state's brightness attribute as a percentage."""
+    if state is None:
+        return None
+
+    brightness = state.attributes.get("brightness")
+    if brightness is None:
+        return None
+    return round(float(brightness) * 100 / 255, 1)
+
+
+def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Listen to configured dimmer and button entities for this zone."""
+    dimmer_entities = [
+        subentry.data[CONF_ENTITY_ID]
+        for subentry in entry.get_subentries_of_type(SUBENTRY_DIMMER)
+    ]
+    button_entities = [
+        subentry.data[CONF_ENTITY_ID]
+        for subentry in entry.get_subentries_of_type(SUBENTRY_BUTTON)
+    ]
+    debug_enabled = entry.runtime_data.debug_enabled
+    zone_name = entry.title
+
+    if dimmer_entities:
+
+        @callback
+        def _dimmer_changed(event: Event[EventStateChangedData]) -> None:
+            """Log a dimmer state or brightness change when debugging is enabled."""
+            if not debug_enabled:
+                return
+
+            old_state = event.data["old_state"]
+            new_state = event.data["new_state"]
+            _LOGGER.info(
+                "Zone %s dimmer update: entity=%s old=%s (%s%%) new=%s (%s%%)",
+                zone_name,
+                event.data["entity_id"],
+                old_state.state if old_state is not None else None,
+                _brightness_percent(old_state),
+                new_state.state if new_state is not None else None,
+                _brightness_percent(new_state),
+            )
+
+        entry.async_on_unload(
+            async_track_state_change_event(hass, dimmer_entities, _dimmer_changed)
+        )
+
+    if button_entities:
+
+        @callback
+        def _button_changed(event: Event[EventStateChangedData]) -> None:
+            """Log a button event entity update when debugging is enabled."""
+            if not debug_enabled:
+                return
+
+            new_state = event.data["new_state"]
+            if new_state is None:
+                return
+
+            event_type = new_state.attributes.get("event_type")
+            if event_type is None:
+                return
+
+            _LOGGER.info(
+                "Zone %s button event: entity=%s event_type=%s",
+                zone_name,
+                event.data["entity_id"],
+                event_type,
+            )
+
+        entry.async_on_unload(
+            async_track_state_change_event(hass, button_entities, _button_changed)
+        )

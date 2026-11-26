@@ -16,6 +16,20 @@
       "already_configured": "A zone with this name already exists."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zone settings",
+        "description": "Control diagnostic logging for this zone.",
+        "data": {
+          "debug": "Enable debugging"
+        },
+        "data_description": {
+          "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log."
+        }
+      }
+    }
+  },
   "config_subentries": {
     "dimmer": {
       "entry_type": "Dimmer",

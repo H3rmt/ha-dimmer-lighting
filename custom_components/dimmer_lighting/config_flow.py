@@ -1,5 +1,7 @@
 """Config and subentry flows for Dimmer Lighting."""
 
+from __future__ import annotations
+
 from typing import Any, ClassVar
 from uuid import uuid4
 
@@ -9,6 +11,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
+    OptionsFlowWithReload,
     SubentryFlowResult,
 )
 from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
@@ -25,6 +28,7 @@ from .const import (
     CONF_BUTTON_HOLD_OFF_DELAY_SECONDS,
     CONF_BUTTON_SINGLE_BRIGHTNESS,
     CONF_CURVE,
+    CONF_DEBUG,
     CONF_DIMMER_TURN_ON_BRIGHTNESS,
     CONF_LIGHT_BRIGHTNESS_MAX,
     CONF_LIGHT_BRIGHTNESS_MIN,
@@ -227,6 +231,38 @@ class DimmerLightingConfigFlow(ConfigFlow, domain=DOMAIN):
             SUBENTRY_LIGHT: LightSubentryFlow,
             SUBENTRY_BUTTON: ButtonSubentryFlow,
         }
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> ZoneOptionsFlow:
+        """Return the zone settings flow."""
+        return ZoneOptionsFlow()
+
+
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_DEBUG, default=False): selector.BooleanSelector(),
+    }
+)
+
+
+class ZoneOptionsFlow(OptionsFlowWithReload):
+    """Change zone-level settings."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Configure debugging for this zone."""
+        if user_input is not None:
+            return self.async_create_entry(title="", data=user_input)
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA,
+                {CONF_DEBUG: self.config_entry.options.get(CONF_DEBUG, False)},
+            ),
+        )
 
 
 class RoleSubentryFlow(ConfigSubentryFlow):
