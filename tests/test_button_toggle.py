@@ -2,7 +2,10 @@
 
 import pytest
 
-from custom_components.dimmer_lighting.listeners import should_turn_zone_off
+from custom_components.dimmer_lighting.listeners import (
+    hold_start_brightness_pct,
+    should_turn_zone_off,
+)
 
 
 @pytest.mark.parametrize("current_brightness_pct", [29, 30, 31, 70])
@@ -21,3 +24,13 @@ def test_button_sets_target_when_current_level_is_below_margin() -> None:
 def test_button_sets_target_when_all_dimmers_are_off() -> None:
     """An empty active-dimmer list means the zone should turn on to target."""
     assert not should_turn_zone_off([], 30)
+
+
+def test_non_fade_hold_uses_click_level_minus_hold_amount() -> None:
+    """Wait-then-off hold mode starts at the configured reduced click level."""
+    assert hold_start_brightness_pct(33, 15) == 18
+
+
+def test_non_fade_hold_brightness_never_goes_below_one_percent() -> None:
+    """Clamp the hold start level to a valid non-zero brightness."""
+    assert hold_start_brightness_pct(10, 15) == 1

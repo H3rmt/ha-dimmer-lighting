@@ -1,5 +1,6 @@
 """State listeners for a Dimmer Lighting zone."""
 
+import asyncio
 import logging
 
 from homeassistant.config_entries import ConfigEntry
@@ -20,6 +21,10 @@ from .const import (
     CONF_BUTTON_DOUBLE_BRIGHTNESS,
     CONF_BUTTON_EVENT_TYPE_CLICK,
     CONF_BUTTON_EVENT_TYPE_DOUBLE,
+    CONF_BUTTON_EVENT_TYPE_HOLD,
+    CONF_BUTTON_FADE_OUT_ON_HOLD,
+    CONF_BUTTON_HOLD_DIM_AMOUNT,
+    CONF_BUTTON_HOLD_OFF_DELAY_SECONDS,
     CONF_BUTTON_SINGLE_BRIGHTNESS,
     SUBENTRY_BUTTON,
     SUBENTRY_DIMMER,
@@ -49,6 +54,13 @@ def should_turn_zone_off(
         brightness_pct >= target_brightness_pct - BUTTON_TOGGLE_MARGIN_PCT
         for brightness_pct in active_brightnesses_pct
     )
+
+
+def hold_start_brightness_pct(
+    click_brightness_pct: float, hold_dim_amount_pct: float
+) -> float:
+    """Return the reduced brightness used by wait-then-off hold mode."""
+    return max(1.0, click_brightness_pct - hold_dim_amount_pct)
 
 
 def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -98,10 +110,13 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
         )
 
     if button_entities:
+        pending_hold_task: asyncio.Task[None] | None = None
 
         @callback
         def _button_changed(event: Event[EventStateChangedData]) -> None:
             """Handle a button event entity update."""
+            nonlocal pending_hold_task
+
             new_state = event.data["new_state"]
             if new_state is None:
                 return
@@ -124,6 +139,8 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 brightness_pct = button.data[CONF_BUTTON_SINGLE_BRIGHTNESS]
             elif event_type == button.data[CONF_BUTTON_EVENT_TYPE_DOUBLE]:
                 brightness_pct = button.data[CONF_BUTTON_DOUBLE_BRIGHTNESS]
+            elif event_type == button.data[CONF_BUTTON_EVENT_TYPE_HOLD]:
+                brightness_pct = None
             else:
                 return
 
@@ -134,6 +151,35 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
                     event_type,
                     event.data["entity_id"],
                 )
+                return
+
+            if pending_hold_task is not None and not pending_hold_task.done():
+                pending_hold_task.cancel()
+            pending_hold_task = None
+
+            if event_type == button.data[CONF_BUTTON_EVENT_TYPE_HOLD]:
+                fade_out = button.data.get(CONF_BUTTON_FADE_OUT_ON_HOLD, False)
+                hold_delay = button.data[CONF_BUTTON_HOLD_OFF_DELAY_SECONDS]
+                hold_start = hold_start_brightness_pct(
+                    button.data[CONF_BUTTON_SINGLE_BRIGHTNESS],
+                    button.data[CONF_BUTTON_HOLD_DIM_AMOUNT],
+                )
+                pending_hold_task = hass.async_create_task(
+                    _apply_button_hold(
+                        hass,
+                        dimmer_entities,
+                        hold_start,
+                        hold_delay,
+                        fade_out=fade_out,
+                        zone_name=zone_name,
+                        button_entity=event.data["entity_id"],
+                        event_context=event.context,
+                        debug_enabled=debug_enabled,
+                    )
+                )
+                return
+
+            if brightness_pct is None:
                 return
 
             hass.async_create_task(
@@ -150,6 +196,12 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
         entry.async_on_unload(
             async_track_state_change_event(hass, button_entities, _button_changed)
         )
+
+        def _cancel_pending_hold() -> None:
+            if pending_hold_task is not None and not pending_hold_task.done():
+                pending_hold_task.cancel()
+
+        entry.async_on_unload(_cancel_pending_hold)
 
 
 async def _apply_button_level(
@@ -206,4 +258,63 @@ async def _apply_button_level(
             zone_name,
             dimmer_entities,
             brightness_pct,
+        )
+
+
+async def _apply_button_hold(
+    hass: HomeAssistant,
+    dimmer_entities: list[str],
+    hold_start_pct: float,
+    hold_delay_seconds: float,
+    *,
+    fade_out: bool,
+    zone_name: str,
+    button_entity: str,
+    event_context: Context,
+    debug_enabled: bool,
+) -> None:
+    """Run the configured immediate-off or transition-based hold effect."""
+    if debug_enabled:
+        _DEBUG_LOGGER.info(
+            "Zone %s hold event: button=%s mode=%s duration=%ss",
+            zone_name,
+            button_entity,
+            "fade" if fade_out else "wait_then_off",
+            hold_delay_seconds,
+        )
+
+    try:
+        if fade_out:
+            await hass.services.async_call(
+                "light",
+                "turn_off",
+                {
+                    "entity_id": dimmer_entities,
+                    "transition": hold_delay_seconds,
+                },
+                blocking=True,
+                context=event_context,
+            )
+            return
+
+        await hass.services.async_call(
+            "light",
+            "turn_on",
+            {"entity_id": dimmer_entities, "brightness_pct": hold_start_pct},
+            blocking=True,
+            context=event_context,
+        )
+        await asyncio.sleep(hold_delay_seconds)
+        await hass.services.async_call(
+            "light",
+            "turn_off",
+            {"entity_id": dimmer_entities},
+            blocking=True,
+            context=event_context,
+        )
+    except HomeAssistantError:
+        _LOGGER.exception(
+            "Zone %s failed to complete hold action for %s",
+            zone_name,
+            button_entity,
         )

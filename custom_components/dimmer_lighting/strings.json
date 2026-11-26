@@ -126,14 +126,14 @@
             "click_brightness": "Click brightness",
             "double_click_brightness": "Double-click brightness",
             "hold_dim_amount": "Brightness reduction on hold",
-            "hold_off_delay_seconds": "Hold-off delay",
+            "hold_off_delay_seconds": "Hold-off delay / fade duration",
             "fade_out_on_hold": "Fade down during hold-off delay"
           },
           "data_description": {
             "entity_id": "Choose an event entity and make sure its event type names below match its event_types attribute.",
-            "hold_dim_amount": "Percentage to subtract from the click brightness while held.",
-            "hold_off_delay_seconds": "How long to wait after a hold before the zone dimmers turn off.",
-            "fade_out_on_hold": "When enabled, gradually dim the zone during the hold-off delay instead of waiting and then switching off abruptly."
+            "hold_dim_amount": "In wait-then-off mode, subtract this from click brightness before the delay. Ignored in fade mode.",
+            "hold_off_delay_seconds": "Wait this long before an abrupt off, or use it as the fade duration when fade is enabled.",
+            "fade_out_on_hold": "Use the light transition to fade from the current dimmer level to off over the configured duration."
           }
         },
         "reconfigure": {
@@ -146,7 +146,7 @@
             "click_brightness": "Click brightness",
             "double_click_brightness": "Double-click brightness",
             "hold_dim_amount": "Brightness reduction on hold",
-            "hold_off_delay_seconds": "Hold-off delay",
+            "hold_off_delay_seconds": "Hold-off delay / fade duration",
             "fade_out_on_hold": "Fade down during hold-off delay"
           }
         }

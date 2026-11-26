@@ -34,7 +34,9 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [x] Optional per-zone logging for dimmer changes and button events
 - [x] Click and double-click set configured levels or toggle the zone off within
   a 1-percentage-point margin (and at higher levels)
-- [ ] Dimmer synchronization, hold/fade behavior, and light brightness mapping
+- [x] Hold can wait then turn dimmers off, or fade them off using Home Assistant's
+  built-in light transition
+- [ ] Dimmer synchronization and light brightness mapping
 - [ ] Tests and diagnostics
 
 When zone debugging is enabled, diagnostic messages use the
