@@ -1,0 +1,74 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a lighting setup",
+        "description": "Create one setup for a room or lighting zone. Adjust brightness behavior after setup using Configure.",
+        "data": {
+          "name": "Setup name",
+          "dimmer_entities": "Dimmer lights",
+          "background_lights": "Background lights",
+          "main_lights": "Main lights",
+          "work_lights": "Work lights",
+          "button_events": "Button event entities"
+        },
+        "data_description": {
+          "dimmer_entities": "Lights whose brightness controls the selected lighting groups.",
+          "button_events": "Optional event entities for button controls. Available event types can be changed in Configure."
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Enter a setup name.",
+      "no_dimmers": "Select at least one dimmer light.",
+      "no_lighting_targets": "Select at least one background, main, or work light."
+    },
+    "abort": {
+      "already_configured": "A setup with this name already exists."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Lighting setup options",
+        "description": "Choose the entities and brightness mapping for this setup.",
+        "data": {
+          "dimmer_entities": "Dimmer lights",
+          "background_lights": "Background lights",
+          "main_lights": "Main lights",
+          "work_lights": "Work lights",
+          "button_events": "Button event entities",
+          "background_max": "Background range end",
+          "main_start": "Main range start",
+          "main_end": "Main range end",
+          "work_start": "Work range start",
+          "work_end": "Work range end",
+          "background_curve": "Background brightness curve",
+          "main_curve": "Main brightness curve",
+          "work_curve": "Work brightness curve",
+          "turn_on_brightness": "Fallback turn-on brightness",
+          "button_brightness": "Click brightness",
+          "button_double_brightness": "Double-click brightness",
+          "hold_off_delay_seconds": "Hold-off delay",
+          "click_event_type": "Click event type",
+          "double_click_event_type": "Double-click event type",
+          "hold_event_type": "Hold event type"
+        },
+        "data_description": {
+          "background_max": "Dimmer percentage at which background lights reach full brightness; set to 0 to disable.",
+          "main_start": "Dimmer percentage at which main lights switch on.",
+          "main_end": "Dimmer percentage at which main lights reach full brightness.",
+          "work_start": "Dimmer percentage at which work lights switch on.",
+          "work_end": "Dimmer percentage at which work lights reach full brightness.",
+          "turn_on_brightness": "Used when a dimmer turns on without reporting brightness.",
+          "button_events": "Optional event entities. The event type names must match their event_types attributes.",
+          "hold_off_delay_seconds": "Wait after a hold event before turning the linked dimmers off."
+        }
+      }
+    },
+    "error": {
+      "no_dimmers": "Select at least one dimmer light.",
+      "no_lighting_targets": "Select at least one background, main, or work light."
+    }
+  }
+}

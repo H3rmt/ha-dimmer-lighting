@@ -1,0 +1,10 @@
+{
+  "domain": "dimmer_lighting",
+  "name": "Dimmer Lighting",
+  "codeowners": ["@H3rmt"],
+  "config_flow": true,
+  "documentation": "https://github.com/H3rmt/ha-dimmer-lighting",
+  "integration_type": "service",
+  "issue_tracker": "https://github.com/H3rmt/ha-dimmer-lighting/issues",
+  "version": "0.1.0"
+}
