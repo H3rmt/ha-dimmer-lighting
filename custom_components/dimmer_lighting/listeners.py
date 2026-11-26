@@ -15,7 +15,8 @@ from homeassistant.helpers.event import async_track_state_change_event
 
 from .const import SUBENTRY_BUTTON, SUBENTRY_DIMMER
 
-_LOGGER = logging.getLogger(__name__)
+_DEBUG_LOGGER = logging.getLogger(f"{__package__}.debug")
+_DEBUG_LOGGER.setLevel(logging.INFO)
 
 
 def _brightness_percent(state: State | None) -> float | None:
@@ -42,6 +43,14 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
     debug_enabled = entry.runtime_data.debug_enabled
     zone_name = entry.title
 
+    if debug_enabled:
+        _DEBUG_LOGGER.info(
+            "Zone %s debug logging enabled: watching %d dimmers and %d buttons",
+            zone_name,
+            len(dimmer_entities),
+            len(button_entities),
+        )
+
     if dimmer_entities:
 
         @callback
@@ -52,7 +61,7 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
 
             old_state = event.data["old_state"]
             new_state = event.data["new_state"]
-            _LOGGER.info(
+            _DEBUG_LOGGER.info(
                 "Zone %s dimmer update: entity=%s old=%s (%s%%) new=%s (%s%%)",
                 zone_name,
                 event.data["entity_id"],
@@ -78,15 +87,12 @@ def async_setup_listeners(hass: HomeAssistant, entry: ConfigEntry) -> None:
             if new_state is None:
                 return
 
-            event_type = new_state.attributes.get("event_type")
-            if event_type is None:
-                return
-
-            _LOGGER.info(
-                "Zone %s button event: entity=%s event_type=%s",
+            _DEBUG_LOGGER.info(
+                "Zone %s button update: entity=%s state=%s event_type=%s",
                 zone_name,
                 event.data["entity_id"],
-                event_type,
+                new_state.state,
+                new_state.attributes.get("event_type"),
             )
 
         entry.async_on_unload(

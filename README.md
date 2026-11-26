@@ -35,6 +35,10 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [ ] Dimmer synchronization, button actions, and light brightness mapping
 - [ ] Tests and diagnostics
 
+When zone debugging is enabled, diagnostic messages use the
+`custom_components.dimmer_lighting.debug` logger and appear in Home Assistant's
+system log.
+
 ## Developer tooling
 
 The `uv.lock` file pins the development environment. Install it with:
