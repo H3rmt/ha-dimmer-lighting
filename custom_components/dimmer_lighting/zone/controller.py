@@ -1,8 +1,8 @@
 """Coordinate zone inputs with mapped lights for one zone.
 
 This module owns the zone's shared state and is the only place that triggers
-commands: input handlers (:mod:`dimmers`, :mod:`buttons`, a future
-presence module) decide what the zone should do and request it here.
+commands: input handlers (:mod:`dimmers`, :mod:`buttons`, and :mod:`switches`)
+decide what the zone should do and request it here.
 """
 
 from __future__ import annotations
@@ -14,8 +14,13 @@ from collections.abc import Awaitable, Iterable
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, HomeAssistant, State
 
-from ..commands import async_turn_off_entities, async_turn_on_entities
-from ..config import ButtonConfig, DimmerConfig, LightConfig
+from ..commands import (
+    async_turn_off_entities,
+    async_turn_off_switches,
+    async_turn_on_entities,
+    async_turn_on_switches,
+)
+from ..config import ButtonConfig, DimmerConfig, LightConfig, SwitchConfig
 from ..const import (
     CONF_DEBUG,
     CONF_DIMMER_OFF_DELAY_SECONDS,
@@ -24,9 +29,11 @@ from ..const import (
     SUBENTRY_BUTTON,
     SUBENTRY_DIMMER,
     SUBENTRY_LIGHT,
+    SUBENTRY_SWITCH,
 )
 from ..roles.dimmers import DimmerSyncPlan, plan_dimmer_sync
 from ..roles.lights import LightAction, LightPlanEntry, plan_light_actions
+from ..roles.switches import SwitchSyncPlan, plan_switch_sync
 from ..utils import brightness_percent
 
 _MAX_INTERNAL_CONTEXTS = 128
@@ -37,8 +44,8 @@ class ZoneController:
 
     Input handlers produce a desired zone level (or a hold acknowledgement)
     and call the apply methods; this class snapshots entity states, asks the
-    role modules for plans, and sends the commands in the required
-    lights-then-dimmers order while holding the zone lock.
+    role modules for plans, and sends light, dimmer, and switch commands while
+    holding the zone lock.
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -69,6 +76,14 @@ class ZoneController:
         ]
         self.buttons_by_entity: dict[str, ButtonConfig] = {
             config.entity_id: config for config in button_configs
+        }
+        self.switch_configs: list[SwitchConfig] = [
+            SwitchConfig.from_subentry(subentry.data)
+            for subentry in entry.get_subentries_of_type(SUBENTRY_SWITCH)
+        ]
+        self.switch_entities = [config.entity_id for config in self.switch_configs]
+        self.switch_by_entity: dict[str, SwitchConfig] = {
+            config.entity_id: config for config in self.switch_configs
         }
 
         self.lock = asyncio.Lock()
@@ -106,6 +121,11 @@ class ZoneController:
             self._entity_states(self.dimmer_entities),
             pct,
         )
+        switch_plan = plan_switch_sync(
+            self.switch_configs,
+            self._entity_states(self.switch_entities),
+            zone_on=pct > 0,
+        )
 
         self.mark_internal_context(context)
         calls: list[Awaitable] = []
@@ -119,6 +139,7 @@ class ZoneController:
         calls += self._execute_dimmer_plan(
             dimmer_plan, context=context, transition=transition
         )
+        calls += self._execute_switch_plan(switch_plan, context=context)
         # await actuall tasks
         await asyncio.gather(*calls)
         if pct == 0:
@@ -187,6 +208,31 @@ class ZoneController:
             ]
         return []
 
+    def _execute_switch_plan(
+        self, plan: SwitchSyncPlan, *, context: Context
+    ) -> list[Awaitable]:
+        """Send the planned switch synchronization commands."""
+        calls: list[Awaitable] = []
+        if plan.turn_on:
+            calls.append(
+                async_turn_on_switches(
+                    self.hass,
+                    list(plan.turn_on),
+                    zone_name=self.zone_name,
+                    context=context,
+                )
+            )
+        if plan.turn_off:
+            calls.append(
+                async_turn_off_switches(
+                    self.hass,
+                    list(plan.turn_off),
+                    zone_name=self.zone_name,
+                    context=context,
+                )
+            )
+        return calls
+
     def schedule_delayed_off(self, delay_seconds: float, context: Context) -> None:
         """Turn the zone off after a delay unless new zone activity cancels it."""
         self.cancel_pending_off()
@@ -253,9 +299,8 @@ class ZoneController:
             self._pending_dimmer_off_task.cancel()
         self._pending_dimmer_off_task = None
 
-    def active_dimmer_brightnesses(self) -> float:
-        """Return brightness percentages of the first dimmer,
-        they will always be the same."""
+    def active_zone_brightness(self) -> float:
+        """Return the active dimmer level or a configured on-switch level."""
         for config in self.dimmer_configs:
             state = self.hass.states.get(config.entity_id)
             if state is None or state.state != "on":
@@ -263,6 +308,10 @@ class ZoneController:
             pct = brightness_percent(state)
             if pct is not None:
                 return pct
+        for config in self.switch_configs:
+            state = self.hass.states.get(config.entity_id)
+            if state is not None and state.state == "on":
+                return config.turn_on_brightness
         return 0
 
     def _entity_states(self, entity_ids: Iterable[str]) -> dict[str, State | None]:

@@ -51,9 +51,9 @@ async def async_handle_button_event(
     """Choose and apply the configured action for a button event."""
     async with zone.lock:
         zone.cancel_pending_off()
-        if not zone.dimmer_configs:
+        if not zone.dimmer_configs and not zone.switch_configs:
             _LOGGER.warning(
-                "Zone %s received %s from %s but has no configured dimmers",
+                "Zone %s received %s from %s but has no configured dimmers or switches",
                 zone.zone_name,
                 event_type,
                 button_entity,
@@ -69,7 +69,7 @@ async def async_handle_button_event(
         else:
             target_pct = button.double_click_brightness
 
-        active = zone.active_dimmer_brightnesses()
+        active = zone.active_zone_brightness()
         turn_off = should_turn_zone_off(active, target_pct)
 
         if zone.debug_enabled:
@@ -98,7 +98,7 @@ async def _async_handle_hold(
 ) -> None:
     """Acknowledge the hold, then wait-to-off or fade off."""
 
-    active = zone.active_dimmer_brightnesses()
+    active = zone.active_zone_brightness()
     # dim by 7 degres to indicate the hold was registered
     await zone.async_apply_zone_level(
         pct=max(3.0, active - button.hold_dim_amount),

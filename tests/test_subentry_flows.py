@@ -17,11 +17,17 @@ from custom_components.dimmer_lighting.subentries.base import RoleSubentryFlow
 from custom_components.dimmer_lighting.subentries.button import ButtonSubentryFlow
 from custom_components.dimmer_lighting.subentries.dimmer import DimmerSubentryFlow
 from custom_components.dimmer_lighting.subentries.light import LightSubentryFlow
+from custom_components.dimmer_lighting.subentries.switch import SwitchSubentryFlow
 
 
 def test_create_forms_only_request_name_and_entity() -> None:
     """Advanced per-role settings are kept out of the initial create forms."""
-    for flow_type in (DimmerSubentryFlow, LightSubentryFlow, ButtonSubentryFlow):
+    for flow_type in (
+        DimmerSubentryFlow,
+        LightSubentryFlow,
+        ButtonSubentryFlow,
+        SwitchSubentryFlow,
+    ):
         assert set(flow_type.create_schema.schema) == {CONF_NAME, CONF_ENTITY_ID}
 
 

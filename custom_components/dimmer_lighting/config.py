@@ -23,6 +23,7 @@ from .const import (
     CONF_LIGHT_BRIGHTNESS_MIN,
     CONF_RANGE_END,
     CONF_RANGE_START,
+    CONF_SWITCH_TURN_ON_BRIGHTNESS,
     DEFAULT_CLICK_BRIGHTNESS,
     DEFAULT_CLICK_EVENT_TYPE,
     DEFAULT_DOUBLE_CLICK_BRIGHTNESS,
@@ -31,6 +32,7 @@ from .const import (
     DEFAULT_HOLD_EVENT_TYPE,
     DEFAULT_HOLD_OFF_DELAY_SECONDS,
     DEFAULT_TURN_ON_BRIGHTNESS,
+    DEFAULT_SWITCH_TURN_ON_BRIGHTNESS,
 )
 
 
@@ -50,6 +52,29 @@ class DimmerConfig:
             name=data[CONF_NAME],
             turn_on_brightness=float(
                 data.get(CONF_DIMMER_TURN_ON_BRIGHTNESS, DEFAULT_TURN_ON_BRIGHTNESS)
+            ),
+        )
+
+
+@dataclass(frozen=True)
+class SwitchConfig:
+    """One on/off switch input of a zone."""
+
+    entity_id: str
+    name: str
+    turn_on_brightness: float
+
+    @classmethod
+    def from_subentry(cls, data: Mapping[str, Any]) -> SwitchConfig:
+        """Parse one switch subentry's data, applying runtime defaults."""
+        return cls(
+            entity_id=data[CONF_ENTITY_ID],
+            name=data[CONF_NAME],
+            turn_on_brightness=float(
+                data.get(
+                    CONF_SWITCH_TURN_ON_BRIGHTNESS,
+                    DEFAULT_SWITCH_TURN_ON_BRIGHTNESS,
+                )
             ),
         )
 

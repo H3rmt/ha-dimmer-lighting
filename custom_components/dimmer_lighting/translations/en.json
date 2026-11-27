@@ -68,6 +68,41 @@
         "entity_already_configured": "This dimmer is already in the zone."
       }
     },
+    "switch": {
+      "entry_type": "Switch",
+      "initiate_flow": {
+        "user": "Add switch",
+        "reconfigure": "Edit switch"
+      },
+      "step": {
+        "user": {
+          "title": "Add a switch",
+          "description": "Add a switch to this zone. Configure the brightness it activates from the settings menu afterward.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Switch entity"
+          },
+          "data_description": {
+            "entity_id": "Select the switch that should activate this zone."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit switch",
+          "data": {
+            "entity_id": "Switch entity",
+            "turn_on_brightness": "Brightness when turned on"
+          },
+          "data_description": {
+            "entity_id": "Select the switch that should activate this zone.",
+            "turn_on_brightness": "The zone brightness to set when this switch is turned on."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Enter a name.",
+        "entity_already_configured": "This switch is already in the zone."
+      }
+    },
     "light": {
       "entry_type": "Light",
       "initiate_flow": {

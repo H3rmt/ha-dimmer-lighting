@@ -13,6 +13,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from ..const import DEBUG_LOGGER
 from ..roles.buttons import async_handle_button_event, is_recognized_event
 from ..roles.dimmers import async_handle_dimmer_change
+from ..roles.switches import async_handle_switch_change
 from ..utils import brightness_percent
 from .controller import ZoneController
 
@@ -20,12 +21,14 @@ from .controller import ZoneController
 def async_setup_listeners(
     hass: HomeAssistant, entry: ConfigEntry, controller: ZoneController
 ) -> None:
-    """Subscribe to the dimmers and buttons configured in a zone."""
+    """Subscribe to the dimmers, switches, and buttons configured in a zone."""
     if controller.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s debug logging enabled: watching %d dimmers and %d buttons",
+            "Zone %s debug logging enabled: watching %d dimmers, %d switches, "
+            "and %d buttons",
             controller.zone_name,
             len(controller.dimmer_entities),
+            len(controller.switch_entities),
             len(controller.buttons_by_entity),
         )
 
@@ -61,6 +64,39 @@ def async_setup_listeners(
         entry.async_on_unload(
             async_track_state_change_event(
                 hass, controller.dimmer_entities, _dimmer_changed
+            )
+        )
+
+    if controller.switch_entities:
+
+        @callback
+        def _switch_changed(event: Event[EventStateChangedData]) -> None:
+            """Log switch changes and delegate them to the switch role."""
+            old_state: State | None = event.data["old_state"]
+            new_state: State | None = event.data["new_state"]
+            if controller.debug_enabled:
+                DEBUG_LOGGER.info(
+                    "Zone %s switch event: entity=%s old=%s new=%s",
+                    controller.zone_name,
+                    event.data["entity_id"],
+                    old_state.state if old_state is not None else None,
+                    new_state.state if new_state is not None else None,
+                )
+            entry.async_create_background_task(
+                hass,
+                async_handle_switch_change(
+                    controller,
+                    event.data["entity_id"],
+                    old_state,
+                    new_state,
+                    event.context,
+                ),
+                f"{controller.zone_name} switch event",
+            )
+
+        entry.async_on_unload(
+            async_track_state_change_event(
+                hass, controller.switch_entities, _switch_changed
             )
         )
 

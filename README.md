@@ -2,7 +2,7 @@
 
 A Home Assistant custom integration for configuring dimmer-to-light brightness
 mapping. Each **Dimmer Lighting** config entry represents one zone. Its child
-config subentries describe that zone's dimmers, lights, and buttons.
+config subentries describe that zone's dimmers, lights, buttons, and switches.
 
 ## Home Assistant compatibility
 
@@ -22,34 +22,40 @@ After creating a zone, add subitems to it:
   range, curve, and output-brightness limits.
 - **Button** — one event entity with event-type, brightness, hold, and optional
   fade-down settings.
+- **Switch** — one switch entity that turns the zone on at a configured
+  brightness. It mirrors the zone's on/off state and turns off immediately when
+  the zone reaches 0%.
 
-All dimmers in the zone drive its configured lights; buttons in that zone act on
-its dimmers. These are configuration subentries, not synthetic HA devices.
+All dimmers in the zone drive its configured lights; buttons and switches in the
+zone act on its lights and synchronize with the dimmers. These are configuration
+subentries, not synthetic HA devices.
 
 In the zone options, **Delay dimmer shutoff after reaching 0%** controls how long
-dimmers remain on at 0% after a zero/off request. The default is `0`, which
-leaves dimmers on at 0%; values above zero turn them off after that many seconds.
+dimmers remain on at 0% after a zero/off request. The default is `5` seconds;
+setting it to `0` leaves dimmers on at 0% indefinitely.
 
 ## Code layout
 
 - `config_flow.py` creates a zone and exposes zone options.
-- `subentries/` contains the shared form logic and separate dimmer, light, and
-  button forms.
+- `subentries/` contains the shared form logic and separate dimmer, light,
+  button, and switch forms.
 - `config.py` contains the typed per-role config dataclasses parsed once from
   subentry data, including their runtime defaults.
 - `zone/` coordinates one zone at runtime:
   - `controller.py` owns the zone's shared state and is the only module that
     triggers commands: it snapshots entity states, asks the role modules for
-    plans, and sends them in the required lights-then-dimmers order under the
-    zone lock. It also handles internal-context filtering and the cancellable
+    plans, and sends light, dimmer, and switch commands under the zone lock. It
+    also handles internal-context filtering and the cancellable
     delayed-off timer.
-  - `listeners.py` subscribes to entity changes and routes dimmer changes to
-    the dimmer role and button events to the button role.
+  - `listeners.py` subscribes to entity changes and routes dimmer, switch, and
+    button events to their role handlers.
   - `hold_feedback.py` sequences the hold acknowledgement pulse on top of the
     service adapter.
 - `roles/` contains one decision module per configured entry. They interpret
   inputs and produce plans, and never send commands themselves:
   - `dimmers.py` interprets dimmer changes and plans dimmer synchronization.
+  - `switches.py` interprets on/off switch changes and plans switch
+    synchronization with the zone.
   - `buttons.py` contains the pure button decisions (toggle margin, hold
     modes) and the button event handler.
   - `lights.py` contains the pure per-light action policy and command
@@ -62,9 +68,11 @@ leaves dimmers on at 0%; values above zero turn them off after that many seconds
 ## Development status
 
 - [x] One config entry per named zone
-- [x] Repeatable dimmer, light, and button config subentries
+- [x] Repeatable dimmer, light, button, and switch config subentries
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [x] Optional per-zone logging for dimmer changes and button events
+- [x] Switches activate the zone at their configured brightness and synchronize
+  with the zone's on/off state
 - [x] Click and double-click set configured levels or toggle the zone off within
   a 1-percentage-point margin (and at higher levels); a zone-off target leaves
   dimmers on at 0%

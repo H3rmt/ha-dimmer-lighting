@@ -58,3 +58,52 @@ async def async_turn_off_entities(
         )
     except HomeAssistantError:
         _LOGGER.exception("Zone %s failed to turn off %s", zone_name, entity_ids)
+
+
+async def async_turn_on_switches(
+    hass: HomeAssistant,
+    entity_ids: list[str],
+    *,
+    zone_name: str,
+    context: Context,
+) -> None:
+    """Call ``switch.turn_on`` for one or more zone switches."""
+    await _async_call_switch_service(
+        hass, "turn_on", entity_ids, zone_name=zone_name, context=context
+    )
+
+
+async def async_turn_off_switches(
+    hass: HomeAssistant,
+    entity_ids: list[str],
+    *,
+    zone_name: str,
+    context: Context,
+) -> None:
+    """Call ``switch.turn_off`` for one or more zone switches."""
+    await _async_call_switch_service(
+        hass, "turn_off", entity_ids, zone_name=zone_name, context=context
+    )
+
+
+async def _async_call_switch_service(
+    hass: HomeAssistant,
+    service: str,
+    entity_ids: list[str],
+    *,
+    zone_name: str,
+    context: Context,
+) -> None:
+    """Call one switch service and log failures consistently."""
+    try:
+        await hass.services.async_call(
+            "switch",
+            service,
+            {"entity_id": entity_ids},
+            blocking=True,
+            context=context,
+        )
+    except HomeAssistantError:
+        _LOGGER.exception(
+            "Zone %s failed to %s switches %s", zone_name, service, entity_ids
+        )

@@ -4,8 +4,11 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.core import Context, State
 
+from custom_components.dimmer_lighting.config import SwitchConfig
+from custom_components.dimmer_lighting.zone import controller as controller_module
 from custom_components.dimmer_lighting.zone.controller import ZoneController
 
 
@@ -13,7 +16,10 @@ def _controller() -> ZoneController:
     """Build a controller shell for isolated timer tests."""
     controller = object.__new__(ZoneController)
     controller.dimmer_off_delay_seconds = 0
+    controller.dimmer_configs = []
     controller.dimmer_entities = ["light.dimmer"]
+    controller.switch_configs = []
+    controller.switch_entities = []
     controller._pending_off_task = None
     controller._pending_dimmer_off_task = None
     controller.entry = SimpleNamespace(async_create_background_task=Mock())
@@ -36,6 +42,8 @@ def test_zero_level_application_requests_delayed_shutoff() -> None:
     controller = _controller()
     controller.light_configs = []
     controller.dimmer_configs = []
+    controller.switch_configs = []
+    controller.switch_entities = []
     controller.debug_enabled = False
     controller._entity_states = Mock(return_value={})
     controller.mark_internal_context = Mock()
@@ -109,3 +117,65 @@ def test_delayed_shutoff_only_targets_dimmers_still_on() -> None:
         context=context,
     )
     controller.mark_internal_context.assert_called_once_with(context)
+
+
+def test_active_zone_brightness_uses_on_switch_when_no_dimmers_are_on() -> None:
+    """Buttons can read the configured zone level from a switch-only zone."""
+    controller = _controller()
+    controller.dimmer_configs = []
+    controller.switch_configs = [SwitchConfig("switch.wall", "Wall", 42)]
+    controller.hass = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: (
+                State(entity_id, "on", {}) if entity_id == "switch.wall" else None
+            )
+        )
+    )
+
+    assert controller.active_zone_brightness() == 42
+
+
+@pytest.mark.parametrize(
+    ("pct", "current_state", "service"),
+    [(35, "off", "turn_on"), (0, "on", "turn_off")],
+)
+def test_zone_level_syncs_switch_on_and_off(
+    pct: float, current_state: str, service: str
+) -> None:
+    """Positive levels turn switches on; zero turns them off immediately."""
+    controller = _controller()
+    controller.light_configs = []
+    controller.dimmer_configs = []
+    controller.switch_configs = [SwitchConfig("switch.wall", "Wall", 35)]
+    controller.switch_entities = ["switch.wall"]
+    controller.debug_enabled = False
+    controller.hass = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: (
+                State(entity_id, current_state, {})
+                if entity_id == "switch.wall"
+                else None
+            )
+        )
+    )
+    controller.mark_internal_context = Mock()
+    context = Context()
+    switch_service = (
+        "async_turn_on_switches" if service == "turn_on" else "async_turn_off_switches"
+    )
+
+    with patch.object(
+        controller_module, switch_service, new_callable=AsyncMock
+    ) as service_call:
+        asyncio.run(
+            controller.async_apply_zone_level(
+                pct=pct, only_brighten=False, context=context
+            )
+        )
+
+    service_call.assert_awaited_once_with(
+        controller.hass,
+        ["switch.wall"],
+        zone_name="Test",
+        context=context,
+    )

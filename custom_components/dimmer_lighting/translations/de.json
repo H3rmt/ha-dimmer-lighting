@@ -68,6 +68,41 @@
         "entity_already_configured": "Dieser Dimmer ist bereits in der Zone eingerichtet."
       }
     },
+    "switch": {
+      "entry_type": "Schalter",
+      "initiate_flow": {
+        "user": "Schalter hinzufügen",
+        "reconfigure": "Schalter bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Schalter hinzufügen",
+          "description": "Füge dieser Zone einen Schalter hinzu. Die Helligkeit, die er aktiviert, kannst du anschließend im Einstellungsmenü konfigurieren.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Schalter-Entität"
+          },
+          "data_description": {
+            "entity_id": "Wähle den Schalter aus, der diese Zone aktivieren soll."
+          }
+        },
+        "reconfigure": {
+          "title": "Schalter bearbeiten",
+          "data": {
+            "entity_id": "Schalter-Entität",
+            "turn_on_brightness": "Helligkeit beim Einschalten"
+          },
+          "data_description": {
+            "entity_id": "Wähle den Schalter aus, der diese Zone aktivieren soll.",
+            "turn_on_brightness": "Die Helligkeit der Zone, die beim Einschalten dieses Schalters eingestellt wird."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Gib einen Namen ein.",
+        "entity_already_configured": "Dieser Schalter ist bereits in der Zone eingerichtet."
+      }
+    },
     "light": {
       "entry_type": "Licht",
       "initiate_flow": {
