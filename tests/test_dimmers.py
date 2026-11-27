@@ -91,6 +91,63 @@ def test_external_dimmer_off_applies_zero_level() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    (
+        "old_state_name",
+        "old_brightness",
+        "new_brightness",
+        "expected_pct",
+        "only_brighten",
+    ),
+    [
+        ("off", 65, 80, 30, True),
+        ("on", 40, 55, 54.9, True),
+        ("on", 70, 55, 54.9, False),
+        (None, None, 60, 30, True),
+    ],
+)
+def test_dimmer_turn_on_uses_configured_brightness(
+    old_state_name: str | None,
+    old_brightness: float | None,
+    new_brightness: float,
+    expected_pct: float,
+    only_brighten: bool,
+) -> None:
+    """Off-to-on uses its configured level; on-state moves use reported level."""
+    config = _config("light.a", turn_on_brightness=30)
+    context = Context()
+    zone = SimpleNamespace(
+        lock=asyncio.Lock(),
+        is_internal_context=Mock(return_value=False),
+        cancel_pending_off=Mock(),
+        dimmer_by_entity={"light.a": config},
+        zone_name="Test",
+        debug_enabled=False,
+        async_apply_zone_level=AsyncMock(),
+    )
+    old_state = (
+        _state("light.a", old_state_name, old_brightness)
+        if old_state_name is not None
+        else None
+    )
+
+    asyncio.run(
+        async_handle_dimmer_change(
+            zone,
+            "light.a",
+            old_state,
+            _state("light.a", "on", new_brightness),
+            context,
+        )
+    )
+
+    zone.async_apply_zone_level.assert_awaited_once()
+    call = zone.async_apply_zone_level.await_args.kwargs
+    assert call["pct"] == pytest.approx(expected_pct, abs=0.1)
+    assert call["only_brighten"] is only_brighten
+    assert call["context"] is context
+
+
 def test_sync_on_targets_changed_dimmers_and_ignores_unavailable() -> None:
     """Only dimmers not already at target receive the synchronized level."""
     plan = plan_dimmer_sync(
