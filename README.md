@@ -31,15 +31,29 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - `config_flow.py` creates a zone and exposes zone options.
 - `subentries/` contains the shared form logic and separate dimmer, light, and
   button forms.
-- `listeners.py` subscribes to entity changes and routes them to the controller.
-- `zone_controller.py` orders button/dimmer decisions, light mapping, and dimmer
-  synchronization.
-- `button_controller.py` handles button toggle, hold, and timer behavior.
-- `curves.py` contains the pure dimmer-to-light curve calculations.
-- `light_mapping.py` applies per-light ranges and the increase-only policy.
-- `light_actions.py` contains the Home Assistant light service wrappers.
-- `hold_feedback.py` snapshots/restores dimmers for the brief hold acknowledgement.
-- `__init__.py` owns config-entry setup and runtime data.
+- `config.py` contains the typed per-role config dataclasses parsed once from
+  subentry data, including their runtime defaults.
+- `zone/` coordinates one zone at runtime:
+  - `controller.py` owns the zone's shared state and is the only module that
+    triggers commands: it snapshots entity states, asks the role modules for
+    plans, and sends them in the required lights-then-dimmers order under the
+    zone lock. It also handles internal-context filtering and the cancellable
+    delayed-off timer.
+  - `listeners.py` subscribes to entity changes and routes dimmer changes to
+    the dimmer role and button events to the button role.
+  - `hold_feedback.py` sequences the hold acknowledgement pulse on top of the
+    service adapter.
+- `roles/` contains one decision module per configured entry. They interpret
+  inputs and produce plans, and never send commands themselves:
+  - `dimmers.py` interprets dimmer changes and plans dimmer synchronization.
+  - `buttons.py` contains the pure button decisions (toggle margin, hold
+    modes) and the button event handler.
+  - `lights.py` contains the pure per-light action policy and command
+    planning, with `curves.py` holding the pure curve calculations.
+- `commands.py` is the only module that calls Home Assistant services (lights
+  and hold-feedback scenes).
+- `const.py` and `utils.py` hold shared constants and state helpers.
+- `__init__.py` owns config-entry setup, runtime data, and reload-on-change.
 
 ## Development status
 
@@ -50,7 +64,8 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [x] Click and double-click set configured levels or toggle the zone off within
   a 1-percentage-point margin (and at higher levels)
 - [x] Hold briefly dips dimmers to acknowledge the event, restores their prior
-  states, then waits to turn off or uses Home Assistant's built-in fade transition
+  states, then waits to turn off or uses Home Assistant's built-in fade
+  transition; moving a dimmer cancels the pending turn-off
 - [x] Dimmer synchronization and light brightness mapping
 - [x] Brightness increases only brighten mapped lights; decreases apply the mapped target
 - [x] Curve and button-toggle tests

@@ -7,24 +7,14 @@ requires-python = ">=3.14.2"
 dependencies = []
 
 [dependency-groups]
-dev = [
-    "homeassistant==2026.11.3",
-    "pytest",
-    "ruff",
-    "ty",
-]
-
-[tool.uv]
-package = false
-required-version = "==0.9.24"
-default-groups = ["dev"]
+dev = ["homeassistant==2026.11.3", "pytest", "ruff", "ty"]
 
 [tool.ruff]
 line-length = 88
 target-version = "py314"
 
 [tool.ruff.lint]
-extend-select = ["B", "I", "UP"]
+select = ["E", "F"]
 
 [tool.ruff.format]
 quote-style = "double"

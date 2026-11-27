@@ -1,5 +1,7 @@
 """Constants for Dimmer Lighting."""
 
+import logging
+
 DOMAIN = "dimmer_lighting"
 CONF_DEBUG = "debug"
 
@@ -15,6 +17,8 @@ CONF_LIGHT_BRIGHTNESS_MAX = "brightness_max"
 
 CONF_DIMMER_TURN_ON_BRIGHTNESS = "turn_on_brightness"
 
+DEFAULT_TURN_ON_BRIGHTNESS = 30
+
 CONF_BUTTON_EVENT_TYPE_CLICK = "click_event_type"
 CONF_BUTTON_EVENT_TYPE_DOUBLE = "double_click_event_type"
 CONF_BUTTON_EVENT_TYPE_HOLD = "hold_event_type"
@@ -24,4 +28,14 @@ CONF_BUTTON_HOLD_DIM_AMOUNT = "hold_dim_amount"
 CONF_BUTTON_HOLD_OFF_DELAY_SECONDS = "hold_off_delay_seconds"
 CONF_BUTTON_FADE_OUT_ON_HOLD = "fade_out_on_hold"
 
-BUTTON_TOGGLE_MARGIN_PCT = 1.0
+DEFAULT_CLICK_EVENT_TYPE = "click"
+DEFAULT_DOUBLE_CLICK_EVENT_TYPE = "double_click"
+DEFAULT_HOLD_EVENT_TYPE = "hold"
+DEFAULT_CLICK_BRIGHTNESS = 30
+DEFAULT_DOUBLE_CLICK_BRIGHTNESS = 80
+DEFAULT_HOLD_DIM_AMOUNT = 15
+DEFAULT_HOLD_OFF_DELAY_SECONDS = 30
+
+BRIGHTNESS_TOLERANCE_PCT = 1.0
+
+DEBUG_LOGGER = logging.getLogger("custom_components.dimmer_lighting.debug")

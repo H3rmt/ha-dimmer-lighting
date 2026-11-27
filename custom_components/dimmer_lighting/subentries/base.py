@@ -107,7 +107,9 @@ class RoleSubentryFlow(ConfigSubentryFlow):
             elif not self._validate_role(user_input):
                 errors["base"] = "invalid_range"
             else:
-                return self.async_update_reload_and_abort(
+                # The entry has an update listener that reloads it, so this
+                # must not use async_update_reload_and_abort.
+                return self.async_update_and_abort(
                     entry,
                     subentry,
                     data_updates=user_input,

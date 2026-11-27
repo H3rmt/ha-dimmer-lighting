@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from custom_components.dimmer_lighting.curves import (
+from custom_components.dimmer_lighting.roles.curves import (
     calculate_light_brightness_pct,
     evaluate_curve,
 )

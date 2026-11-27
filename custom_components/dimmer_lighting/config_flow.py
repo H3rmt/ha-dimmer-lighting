@@ -10,7 +10,7 @@ from homeassistant.config_entries import (
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentryFlow,
-    OptionsFlowWithReload,
+    OptionsFlow,
 )
 from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
@@ -68,7 +68,7 @@ class DimmerLightingConfigFlow(ConfigFlow, domain=DOMAIN):
         return ZoneOptionsFlow()
 
 
-class ZoneOptionsFlow(OptionsFlowWithReload):
+class ZoneOptionsFlow(OptionsFlow):
     """Change zone-level settings."""
 
     async def async_step_init(

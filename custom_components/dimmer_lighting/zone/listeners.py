@@ -1,6 +1,4 @@
-"""Subscribe to zone entity changes and delegate them to the controller."""
-
-import logging
+"""Subscribe to zone entity changes and delegate them to their handlers."""
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import (
@@ -12,16 +10,11 @@ from homeassistant.core import (
 )
 from homeassistant.helpers.event import async_track_state_change_event
 
-from .const import (
-    CONF_BUTTON_EVENT_TYPE_CLICK,
-    CONF_BUTTON_EVENT_TYPE_DOUBLE,
-    CONF_BUTTON_EVENT_TYPE_HOLD,
-)
-from .light_actions import brightness_percent
-from .zone_controller import ZoneController
-
-_DEBUG_LOGGER = logging.getLogger("custom_components.dimmer_lighting.debug")
-_DEBUG_LOGGER.setLevel(logging.INFO)
+from ..const import DEBUG_LOGGER
+from ..roles.buttons import async_handle_button_event, is_recognized_event
+from ..roles.dimmers import async_handle_dimmer_change
+from ..utils import brightness_percent
+from .controller import ZoneController
 
 
 def async_setup_listeners(
@@ -29,7 +22,7 @@ def async_setup_listeners(
 ) -> None:
     """Subscribe to the dimmers and buttons configured in a zone."""
     if controller.debug_enabled:
-        _DEBUG_LOGGER.info(
+        DEBUG_LOGGER.info(
             "Zone %s debug logging enabled: watching %d dimmers and %d buttons",
             controller.zone_name,
             len(controller.dimmer_entities),
@@ -41,10 +34,10 @@ def async_setup_listeners(
         @callback
         def _dimmer_changed(event: Event[EventStateChangedData]) -> None:
             """Log dimmer changes and delegate calculation to the controller."""
-            old_state = event.data["old_state"]
+            old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
             if controller.debug_enabled:
-                _DEBUG_LOGGER.info(
+                DEBUG_LOGGER.info(
                     "Zone %s dimmer event: entity=%s old=%s (%s%%) new=%s (%s%%)",
                     controller.zone_name,
                     event.data["entity_id"],
@@ -55,7 +48,8 @@ def async_setup_listeners(
                 )
             entry.async_create_background_task(
                 hass,
-                controller.async_handle_dimmer_change(
+                async_handle_dimmer_change(
+                    controller,
                     event.data["entity_id"],
                     old_state,
                     new_state,
@@ -85,7 +79,7 @@ def async_setup_listeners(
             entity_id = event.data["entity_id"]
             button = controller.buttons_by_entity[entity_id]
             if controller.debug_enabled:
-                _DEBUG_LOGGER.info(
+                DEBUG_LOGGER.info(
                     "Zone %s button event: entity=%s state=%s event_type=%s",
                     controller.zone_name,
                     entity_id,
@@ -93,18 +87,15 @@ def async_setup_listeners(
                     event_type,
                 )
 
-            if event_type not in (
-                button.get(CONF_BUTTON_EVENT_TYPE_CLICK, "click"),
-                button.get(CONF_BUTTON_EVENT_TYPE_DOUBLE, "double_click"),
-                button.get(CONF_BUTTON_EVENT_TYPE_HOLD, "hold"),
-            ):
+            if not is_recognized_event(button, event_type):
                 return
 
             entry.async_create_background_task(
                 hass,
-                controller.button_controller.async_handle_event(
-                    entity_id,
+                async_handle_button_event(
+                    controller,
                     button,
+                    entity_id,
                     event_type,
                     event.context,
                 ),

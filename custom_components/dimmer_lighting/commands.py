@@ -1,22 +1,15 @@
-"""Low-level Home Assistant light service calls."""
+"""Low-level Home Assistant service calls.
+
+The only module that talks to ``hass.services``; everything above this layer
+plans and decides, and :class:`ZoneController` is the only caller.
+"""
 
 import logging
 
-from homeassistant.core import Context, HomeAssistant, State
+from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 
 _LOGGER = logging.getLogger(__name__)
-
-
-def brightness_percent(state: State | None) -> float | None:
-    """Convert a light state's 0-255 brightness attribute to a percentage."""
-    if state is None:
-        return None
-
-    brightness = state.attributes.get("brightness")
-    if brightness is None:
-        return None
-    return round(float(brightness) * 100 / 255, 1)
 
 
 async def async_turn_on_entities(
