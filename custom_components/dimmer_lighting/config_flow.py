@@ -34,7 +34,7 @@ OPTIONS_SCHEMA = probatio.Schema(
         ): selector.NumberSelector(
             selector.NumberSelectorConfig(
                 min=0,
-                max=300,
+                max=60,
                 step=1,
                 unit_of_measurement="s",
                 mode=selector.NumberSelectorMode.SLIDER,

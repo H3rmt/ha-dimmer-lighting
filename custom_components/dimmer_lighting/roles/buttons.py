@@ -101,7 +101,7 @@ async def _async_handle_hold(
     active = zone.active_dimmer_brightnesses()
     # dim by 7 degres to indicate the hold was registered
     await zone.async_apply_zone_level(
-        pct=max(3.0, active - 7),
+        pct=max(3.0, active - button.hold_dim_amount),
         only_brighten=False,
         context=context,
     )

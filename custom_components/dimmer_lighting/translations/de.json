@@ -1,0 +1,165 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Beleuchtungszone erstellen",
+        "description": "Jeder Eintrag für Dimmer Lighting entspricht einer Zone. Füge nach der Einrichtung Dimmer, Lichter und Taster als Untereinträge hinzu.",
+        "data": {
+          "name": "Zonenname"
+        }
+      }
+    },
+    "error": {
+      "invalid_name": "Gib einen Zonenname ein."
+    },
+    "abort": {
+      "already_configured": "Eine Zone mit diesem Namen ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Zoneneinstellungen",
+        "description": "Konfiguriere die Diagnoseprotokollierung und die Verzögerung bis zum Ausschalten der Dimmer für diese Zone.",
+        "data": {
+          "debug": "Debugging aktivieren",
+          "dimmer_off_delay_seconds": "Ausschalten der Dimmer nach Erreichen von 0 % verzögern"
+        },
+        "data_description": {
+          "debug": "Protokolliert Zustandsänderungen der Dimmer und Tasterereignisse für diese Zone im Home-Assistant-Protokoll.",
+          "dimmer_off_delay_seconds": "Warte diese Anzahl Sekunden, bevor Dimmer nach einer 0-%- oder Ausschaltanforderung ausgeschaltet werden. Bei 0 bleiben die Dimmer dauerhaft auf 0 % eingeschaltet."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "dimmer": {
+      "entry_type": "Dimmer",
+      "initiate_flow": {
+        "user": "Dimmer hinzufügen",
+        "reconfigure": "Dimmer bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Dimmer hinzufügen",
+          "description": "Füge dieser Zone ein Dimmer-Licht hinzu.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Dimmer-Licht"
+          },
+          "data_description": {
+            "entity_id": "Wähle das Licht aus, dessen Helligkeit diese Zone steuert."
+          }
+        },
+        "reconfigure": {
+          "title": "Dimmer bearbeiten",
+          "data": {
+            "entity_id": "Dimmer-Licht",
+            "turn_on_brightness": "Helligkeit beim Einschalten"
+          },
+          "data_description": {
+            "entity_id": "Wähle das Licht aus, dessen Helligkeit diese Zone steuert.",
+            "turn_on_brightness": "Die Helligkeit in Prozent, die beim Einschalten dieses Dimmers verwendet wird."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Gib einen Namen ein.",
+        "entity_already_configured": "Dieser Dimmer ist bereits in der Zone eingerichtet."
+      }
+    },
+    "light": {
+      "entry_type": "Licht",
+      "initiate_flow": {
+        "user": "Licht hinzufügen",
+        "reconfigure": "Licht bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Licht hinzufügen",
+          "description": "Füge dieser Zone ein Licht oder eine Lichtgruppe hinzu. Die Helligkeitszuordnung kannst du anschließend im Einstellungsmenü konfigurieren.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Licht oder Lichtgruppe"
+          },
+          "data_description": {
+            "entity_id": "Wähle das Licht oder die Lichtgruppe aus, deren Helligkeit den Dimmern dieser Zone folgt."
+          }
+        },
+        "reconfigure": {
+          "title": "Lichtzuordnung bearbeiten",
+          "data": {
+            "entity_id": "Licht oder Lichtgruppe",
+            "range_start": "Start des Dimmerbereichs",
+            "range_end": "Ende des Dimmerbereichs",
+            "curve": "Helligkeitskurve",
+            "brightness_min": "Minimale Ausgabehelligkeit",
+            "brightness_max": "Maximale Ausgabehelligkeit"
+          },
+          "data_description": {
+            "entity_id": "Wähle das Licht oder die Lichtgruppe aus, deren Helligkeit den Dimmern dieser Zone folgt.",
+            "range_start": "Dimmer-Prozentwert, ab dem sich dieses Licht einschaltet. Unterhalb dieses Werts bleibt es ausgeschaltet.",
+            "range_end": "Dimmer-Prozentwert, bei dem dieses Licht seine maximale Ausgabehelligkeit erreicht.",
+            "curve": "Legt fest, wie sich die Ausgabehelligkeit zwischen Start und Ende des Dimmerbereichs verändert.",
+            "brightness_min": "Ausgabehelligkeit am Anfang des Dimmerbereichs.",
+            "brightness_max": "Ausgabehelligkeit am Ende des Dimmerbereichs."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Gib einen Namen ein.",
+        "entity_already_configured": "Dieses Licht ist bereits in der Zone eingerichtet.",
+        "invalid_range": "Das Ende des Dimmerbereichs und die maximale Helligkeit müssen größer als Startwert und minimale Helligkeit sein."
+      }
+    },
+    "button": {
+      "entry_type": "Taster",
+      "initiate_flow": {
+        "user": "Taster hinzufügen",
+        "reconfigure": "Taster bearbeiten"
+      },
+      "step": {
+        "user": {
+          "title": "Taster hinzufügen",
+          "description": "Füge dieser Zone eine Ereignis-Entität zur Steuerung hinzu. Die Tasteraktionen kannst du anschließend im Einstellungsmenü konfigurieren.",
+          "data": {
+            "name": "Name",
+            "entity_id": "Taster-Ereignis-Entität"
+          },
+          "data_description": {
+            "entity_id": "Wähle eine Ereignis-Entität aus, die die Tastendrücke für diese Zone meldet."
+          }
+        },
+        "reconfigure": {
+          "title": "Taster bearbeiten",
+          "data": {
+            "entity_id": "Taster-Ereignis-Entität",
+            "click_event_type": "Ereignistyp für einfachen Klick",
+            "double_click_event_type": "Ereignistyp für Doppelklick",
+            "hold_event_type": "Ereignistyp für Gedrückthalten",
+            "click_brightness": "Helligkeit bei einfachem Klick",
+            "double_click_brightness": "Helligkeit bei Doppelklick",
+            "hold_dim_amount": "Absenkung beim Gedrückthalten",
+            "hold_off_delay_seconds": "Verzögerung bis zum Ausschalten / Überblenddauer",
+            "fade_out_on_hold": "Während der Ausschaltverzögerung weich herunterdimmen"
+          },
+          "data_description": {
+            "entity_id": "Wähle eine Ereignis-Entität aus und prüfe, ob die Ereignistypen zu ihrem Attribut event_types passen.",
+            "click_event_type": "Ereignistyp, der bei einem einfachen Klick ausgegeben wird.",
+            "double_click_event_type": "Ereignistyp, der bei einem Doppelklick ausgegeben wird.",
+            "hold_event_type": "Ereignistyp, der beim Gedrückthalten der Taste ausgegeben wird.",
+            "click_brightness": "Helligkeitsziel für einen einfachen Klick. Ein weiterer Klick schaltet die Zone aus, wenn sie mindestens 1 Prozentpunkt unter diesem Ziel oder heller ist.",
+            "double_click_brightness": "Helligkeitsziel für einen Doppelklick. Ein weiterer Doppelklick schaltet die Zone aus, wenn sie mindestens 1 Prozentpunkt unter diesem Ziel oder heller ist.",
+            "hold_dim_amount": "Senkt die aktuelle Helligkeit kurz um diesen Prozentwert ab, um das Gedrückthalten zu bestätigen. Danach wird das konfigurierte Ausschaltverhalten ausgeführt.",
+            "hold_off_delay_seconds": "Warte diese Dauer vor dem abrupten Ausschalten oder verwende sie als Überblenddauer, wenn das Herunterdimmen aktiviert ist.",
+            "fade_out_on_hold": "Dimmt während der konfigurierten Dauer vom aktuellen Dimmerwert auf 0 % herunter."
+          }
+        }
+      },
+      "error": {
+        "invalid_name": "Gib einen Namen ein.",
+        "entity_already_configured": "Dieser Taster ist bereits in der Zone eingerichtet."
+      }
+    }
+  }
+}

@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 def dimmer_level_pct(config: DimmerConfig, state: State) -> float:
-    """Current level of an on dimmer, using its fallback when brightness is missing."""
+    """Current level of an on dimmer, using configured turn-on brightness if absent."""
     pct = brightness_percent(state)
     if pct is not None:
         return pct

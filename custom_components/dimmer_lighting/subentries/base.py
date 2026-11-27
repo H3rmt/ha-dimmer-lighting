@@ -35,6 +35,7 @@ class RoleSubentryFlow(ConfigSubentryFlow):
     role_type: ClassVar[str]
     create_schema: ClassVar[probatio.Schema]
     reconfigure_schema: ClassVar[probatio.Schema]
+    create_defaults: ClassVar[dict[str, Any]] = {}
     entity_key: ClassVar[str] = CONF_ENTITY_ID
 
     def _entity_is_already_used(
@@ -71,16 +72,17 @@ class RoleSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             entity_id = user_input[self.entity_key]
             name = user_input[CONF_NAME].strip()
+            data = {**self.create_defaults, **user_input, CONF_NAME: name}
             if not name:
                 errors["base"] = "invalid_name"
             elif self._entity_is_already_used(entity_id):
                 errors["base"] = "entity_already_configured"
-            elif not self._validate_role(user_input):
+            elif not self._validate_role(data):
                 errors["base"] = "invalid_range"
             else:
                 return self.async_create_entry(
                     title=name,
-                    data={**user_input, CONF_NAME: name},
+                    data=data,
                     unique_id=uuid4().hex,
                 )
 

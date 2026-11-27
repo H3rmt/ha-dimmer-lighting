@@ -28,30 +28,6 @@ CREATE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_NAME): selector.TextSelector(),
         probatio.Required(CONF_ENTITY_ID): entity_selector("event"),
-        probatio.Required(
-            CONF_BUTTON_EVENT_TYPE_CLICK, default=DEFAULT_CLICK_EVENT_TYPE
-        ): selector.TextSelector(),
-        probatio.Required(
-            CONF_BUTTON_EVENT_TYPE_DOUBLE, default=DEFAULT_DOUBLE_CLICK_EVENT_TYPE
-        ): selector.TextSelector(),
-        probatio.Required(
-            CONF_BUTTON_EVENT_TYPE_HOLD, default=DEFAULT_HOLD_EVENT_TYPE
-        ): selector.TextSelector(),
-        probatio.Required(
-            CONF_BUTTON_SINGLE_BRIGHTNESS, default=DEFAULT_CLICK_BRIGHTNESS
-        ): number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_DOUBLE_BRIGHTNESS, default=DEFAULT_DOUBLE_CLICK_BRIGHTNESS
-        ): number_selector(1, 100),
-        probatio.Required(
-            CONF_BUTTON_HOLD_DIM_AMOUNT, default=DEFAULT_HOLD_DIM_AMOUNT
-        ): number_selector(0, 100),
-        probatio.Required(
-            CONF_BUTTON_HOLD_OFF_DELAY_SECONDS, default=DEFAULT_HOLD_OFF_DELAY_SECONDS
-        ): (number_selector(10, 300, unit="seconds")),
-        probatio.Required(CONF_BUTTON_FADE_OUT_ON_HOLD, default=False): (
-            selector.BooleanSelector()
-        ),
     }
 )
 RECONFIGURE_SCHEMA = probatio.Schema(
@@ -91,3 +67,13 @@ class ButtonSubentryFlow(RoleSubentryFlow):
     role_type = SUBENTRY_BUTTON
     create_schema = CREATE_SCHEMA
     reconfigure_schema = RECONFIGURE_SCHEMA
+    create_defaults = {
+        CONF_BUTTON_EVENT_TYPE_CLICK: DEFAULT_CLICK_EVENT_TYPE,
+        CONF_BUTTON_EVENT_TYPE_DOUBLE: DEFAULT_DOUBLE_CLICK_EVENT_TYPE,
+        CONF_BUTTON_EVENT_TYPE_HOLD: DEFAULT_HOLD_EVENT_TYPE,
+        CONF_BUTTON_SINGLE_BRIGHTNESS: DEFAULT_CLICK_BRIGHTNESS,
+        CONF_BUTTON_DOUBLE_BRIGHTNESS: DEFAULT_DOUBLE_CLICK_BRIGHTNESS,
+        CONF_BUTTON_HOLD_DIM_AMOUNT: DEFAULT_HOLD_DIM_AMOUNT,
+        CONF_BUTTON_HOLD_OFF_DELAY_SECONDS: DEFAULT_HOLD_OFF_DELAY_SECONDS,
+        CONF_BUTTON_FADE_OUT_ON_HOLD: False,
+    }

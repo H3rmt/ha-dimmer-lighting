@@ -45,18 +45,21 @@
           "description": "Add one dimmer light to this zone.",
           "data": {
             "name": "Name",
-            "entity_id": "Dimmer light",
-            "turn_on_brightness": "Fallback turn-on brightness"
+            "entity_id": "Dimmer light"
           },
           "data_description": {
-            "turn_on_brightness": "Used when the dimmer turns on without reporting a brightness."
+            "entity_id": "Select the light entity whose brightness controls this zone."
           }
         },
         "reconfigure": {
           "title": "Edit dimmer",
           "data": {
             "entity_id": "Dimmer light",
-            "turn_on_brightness": "Fallback turn-on brightness"
+            "turn_on_brightness": "Brightness when turned on"
+          },
+          "data_description": {
+            "entity_id": "Select the light entity whose brightness controls this zone.",
+            "turn_on_brightness": "The brightness percentage to use when this dimmer is turned on."
           }
         }
       },
@@ -74,21 +77,13 @@
       "step": {
         "user": {
           "title": "Add a light",
-          "description": "Add one light or light group and configure how its brightness follows the zone dimmers.",
+          "description": "Add one light or light group to this zone. Configure its brightness mapping from the settings menu afterward.",
           "data": {
             "name": "Name",
-            "entity_id": "Light or light group",
-            "range_start": "Dimmer range start",
-            "range_end": "Dimmer range end",
-            "curve": "Brightness curve",
-            "brightness_min": "Minimum output brightness",
-            "brightness_max": "Maximum output brightness"
+            "entity_id": "Light or light group"
           },
           "data_description": {
-            "range_start": "Dimmer percentage at which this light begins to turn on.",
-            "range_end": "Dimmer percentage at which this light reaches its maximum brightness.",
-            "brightness_min": "Lowest output brightness used at the start of the range.",
-            "brightness_max": "Highest output brightness used at the end of the range."
+            "entity_id": "Select the light or light group whose brightness follows this zone's dimmers."
           }
         },
         "reconfigure": {
@@ -100,6 +95,14 @@
             "curve": "Brightness curve",
             "brightness_min": "Minimum output brightness",
             "brightness_max": "Maximum output brightness"
+          },
+          "data_description": {
+            "entity_id": "Select the light or light group whose brightness follows this zone's dimmers.",
+            "range_start": "Dimmer percentage at which this light begins to turn on; below this point, it stays off.",
+            "range_end": "Dimmer percentage at which this light reaches its maximum output brightness.",
+            "curve": "Choose how the light's output changes between the start and end of its dimmer range.",
+            "brightness_min": "Output brightness at the start of the dimmer range.",
+            "brightness_max": "Output brightness at the end of the dimmer range."
           }
         }
       },
@@ -118,24 +121,13 @@
       "step": {
         "user": {
           "title": "Add a button",
-          "description": "Add one event entity. Its button actions apply to the dimmers in this zone.",
+          "description": "Add one event entity to control this zone. Configure its button actions from the settings menu afterward.",
           "data": {
             "name": "Name",
-            "entity_id": "Button event entity",
-            "click_event_type": "Click event type",
-            "double_click_event_type": "Double-click event type",
-            "hold_event_type": "Hold event type",
-            "click_brightness": "Click brightness",
-            "double_click_brightness": "Double-click brightness",
-            "hold_dim_amount": "Hold acknowledgement dip",
-            "hold_off_delay_seconds": "Hold-off delay / fade duration",
-            "fade_out_on_hold": "Fade down during hold-off delay"
+            "entity_id": "Button event entity"
           },
           "data_description": {
-            "entity_id": "Choose an event entity and make sure its event type names below match its event_types attribute.",
-            "hold_dim_amount": "Briefly set dimmers to click brightness minus this amount, then restore their previous states as hold feedback.",
-            "hold_off_delay_seconds": "Wait this long before an abrupt off, or use it as the fade duration when fade is enabled.",
-            "fade_out_on_hold": "Use the light transition to fade from the current dimmer level to off over the configured duration."
+            "entity_id": "Choose an event entity that reports the button presses for this zone."
           }
         },
         "reconfigure": {
@@ -150,6 +142,17 @@
             "hold_dim_amount": "Hold acknowledgement dip",
             "hold_off_delay_seconds": "Hold-off delay / fade duration",
             "fade_out_on_hold": "Fade down during hold-off delay"
+          },
+          "data_description": {
+            "entity_id": "Choose an event entity and make sure the event type names match its event_types attribute.",
+            "click_event_type": "Event type emitted for a single click.",
+            "double_click_event_type": "Event type emitted for a double click.",
+            "hold_event_type": "Event type emitted when the button is held.",
+            "click_brightness": "Brightness target for a click. Clicking again when the zone is at or above this target minus 1% turns it off.",
+            "double_click_brightness": "Brightness target for a double click. Double-clicking again when the zone is at or above this target minus 1% turns it off.",
+            "hold_dim_amount": "Briefly dim the current level by this many percentage points to acknowledge a hold, then continue with the configured hold-off behavior.",
+            "hold_off_delay_seconds": "Wait this long before an abrupt off, or use it as the fade duration when fade is enabled.",
+            "fade_out_on_hold": "Fade from the current dimmer level to 0% over the configured hold-off duration."
           }
         }
       },
