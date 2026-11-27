@@ -40,7 +40,6 @@ def plan_light_actions(
     states: Mapping[str, State | None],
     dimmer_pct: float,
     *,
-    dimmer_on: bool,
     only_brighten: bool,
     zone_name: str,
 ) -> list[LightPlanEntry]:
@@ -58,7 +57,6 @@ def plan_light_actions(
         try:
             target_pct = calculate_light_brightness_pct(
                 dimmer_pct,
-                dimmer_on=dimmer_on,
                 range_start=config.range_start,
                 range_end=config.range_end,
                 curve=config.curve,

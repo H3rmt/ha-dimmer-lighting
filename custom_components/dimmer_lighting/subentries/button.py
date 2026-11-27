@@ -48,7 +48,7 @@ CREATE_SCHEMA = probatio.Schema(
         ): number_selector(0, 100),
         probatio.Required(
             CONF_BUTTON_HOLD_OFF_DELAY_SECONDS, default=DEFAULT_HOLD_OFF_DELAY_SECONDS
-        ): (number_selector(0, 300, unit="seconds")),
+        ): (number_selector(10, 300, unit="seconds")),
         probatio.Required(CONF_BUTTON_FADE_OUT_ON_HOLD, default=False): (
             selector.BooleanSelector()
         ),

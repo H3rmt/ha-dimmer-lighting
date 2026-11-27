@@ -1,13 +1,18 @@
 """Tests for dimmer level interpretation and synchronization planning."""
 
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
 import pytest
-from homeassistant.core import State
+from homeassistant.core import Context, State
 
 from custom_components.dimmer_lighting.config import DimmerConfig
 from custom_components.dimmer_lighting.roles.dimmers import (
     dimmer_level_pct,
     plan_dimmer_sync,
     previous_level_pct,
+    async_handle_dimmer_change,
 )
 
 
@@ -17,75 +22,93 @@ def _config(entity_id: str, turn_on_brightness: float = 20) -> DimmerConfig:
     )
 
 
-def _state(state: str, brightness: float | None = None) -> State:
-    attributes = {"brightness": round(brightness * 255 / 100)} if brightness else {}
-    return State("light.test", state, attributes)
-
-
-def test_level_uses_reported_brightness() -> None:
-    """A dimmer's level comes from its brightness attribute."""
-    assert dimmer_level_pct(_config("light.a"), _state("on", 55)) == pytest.approx(
-        55, abs=0.5
+def _state(entity_id: str, state: str, brightness: float | None = None) -> State:
+    attributes = (
+        {"brightness": round(brightness * 255 / 100)} if brightness is not None else {}
     )
+    return State(entity_id, state, attributes)
 
 
-def test_level_falls_back_to_configured_turn_on_brightness() -> None:
-    """An on-state without a brightness attribute uses the dimmer's fallback."""
-    assert dimmer_level_pct(_config("light.a", 35), _state("on")) == 35
+def test_dimmer_level_uses_reported_brightness_or_configured_fallback() -> None:
+    """An on dimmer uses its brightness attribute, falling back when absent."""
+    assert dimmer_level_pct(_config("light.a"), _state("light.a", "on", 55)) == (
+        pytest.approx(55, abs=0.5)
+    )
+    assert dimmer_level_pct(_config("light.a", 35), _state("light.a", "on")) == 35
 
 
-def test_previous_level_is_zero_when_the_dimmer_was_not_on() -> None:
-    """A dimmer that was off or unavailable has no prior level."""
-    assert previous_level_pct(_config("light.a"), None) == 0
-    assert previous_level_pct(_config("light.a"), _state("off")) == 0
+def test_previous_level_is_zero_unless_dimmer_was_on() -> None:
+    """Previous-level decisions use the on level or zero for inactive states."""
+    config = _config("light.a", 25)
+    assert previous_level_pct(config, None) == 0
+    assert previous_level_pct(config, _state("light.a", "off")) == 0
+    assert previous_level_pct(config, _state("light.a", "on", 60)) == pytest.approx(60)
+    assert previous_level_pct(config, _state("light.a", "on")) == 25
 
 
-def test_previous_level_uses_brightness_or_fallback() -> None:
-    """A previously-on dimmer reports its level with the same fallback rule."""
-    assert previous_level_pct(_config("light.a"), _state("on", 60)) == pytest.approx(60)
-    assert previous_level_pct(_config("light.a", 25), _state("on")) == 25
-
-
-def test_sync_off_turns_only_on_dimmers_off() -> None:
-    """An off target turns off the dimmers that are on."""
+def test_sync_zero_turns_dimmers_on_at_zero_percent() -> None:
+    """A zero target turns on available dimmers that are off or nonzero."""
     plan = plan_dimmer_sync(
         [_config("light.a"), _config("light.b"), _config("light.c")],
         {
-            "light.a": _state("on", 40),
-            "light.b": _state("off"),
+            "light.a": _state("light.a", "on", 40),
+            "light.b": _state("light.b", "off"),
             "light.c": None,
         },
-        None,
+        0,
     )
 
-    assert plan.turn_off == ("light.a",)
-    assert plan.turn_on == ()
-    assert plan.turn_on_pct is None
+    assert plan.turn_on == ("light.a", "light.b")
+    assert plan.turn_on_pct == 0
 
 
-def test_sync_on_commands_dimmers_not_at_the_target() -> None:
-    """Dimmers at the target stay untouched; others turn on at the target."""
+def test_external_dimmer_off_applies_zero_level() -> None:
+    """Turning a dimmer off by hand makes the zone target zero, not off."""
+    config = _config("light.a")
+    context = Context()
+    zone = SimpleNamespace(
+        lock=asyncio.Lock(),
+        is_internal_context=Mock(return_value=False),
+        cancel_pending_off=Mock(),
+        dimmer_by_entity={"light.a": config},
+        zone_name="Test",
+        debug_enabled=False,
+        async_apply_zone_level=AsyncMock(),
+    )
+
+    asyncio.run(
+        async_handle_dimmer_change(
+            zone,
+            "light.a",
+            _state("light.a", "on", 40),
+            _state("light.a", "off"),
+            context,
+        )
+    )
+
+    zone.async_apply_zone_level.assert_awaited_once_with(
+        0.0, only_brighten=False, context=context
+    )
+
+
+def test_sync_on_targets_changed_dimmers_and_ignores_unavailable() -> None:
+    """Only dimmers not already at target receive the synchronized level."""
     plan = plan_dimmer_sync(
-        [_config("light.a"), _config("light.b"), _config("light.c")],
+        [
+            _config("light.match"),
+            _config("light.change"),
+            _config("light.off"),
+            _config("light.missing"),
+            _config("light.unavailable"),
+        ],
         {
-            "light.a": _state("on", 40),
-            "light.b": _state("on", 20),
-            "light.c": _state("off"),
+            "light.match": _state("light.match", "on", 20),
+            "light.change": _state("light.change", "on", 40),
+            "light.off": _state("light.off", "off"),
+            "light.unavailable": _state("light.unavailable", "unavailable"),
         },
         20,
     )
 
-    assert plan.turn_on == ("light.a", "light.c")
+    assert plan.turn_on == ("light.change", "light.off")
     assert plan.turn_on_pct == 20
-    assert plan.turn_off == ()
-
-
-def test_sync_ignores_unavailable_dimmers() -> None:
-    """Unavailable dimmers are not commanded."""
-    plan = plan_dimmer_sync(
-        [_config("light.a")],
-        {"light.a": _state("unavailable")},
-        50,
-    )
-
-    assert plan.turn_on == ()

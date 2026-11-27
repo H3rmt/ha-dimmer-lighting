@@ -28,20 +28,14 @@ def evaluate_curve(curve: str, value: float) -> float:
 def calculate_light_brightness_pct(
     dimmer_pct: float,
     *,
-    dimmer_on: bool,
     range_start: float,
     range_end: float,
     curve: str,
     brightness_min_pct: float,
     brightness_max_pct: float,
 ) -> float | None:
-    """Map a dimmer percentage to a light percentage, or None when it is off."""
-    if (
-        not dimmer_on
-        or dimmer_pct <= 0
-        or range_end <= range_start
-        or dimmer_pct < range_start
-    ):
+    """Map a dimmer percentage to a light percentage, or None below its range."""
+    if dimmer_pct <= 0 or range_end <= range_start or dimmer_pct < range_start:
         return None
     if brightness_max_pct < brightness_min_pct:
         raise ValueError("Maximum light brightness must not be below its minimum")

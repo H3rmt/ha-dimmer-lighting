@@ -8,22 +8,14 @@ from custom_components.dimmer_lighting.config import (
 
 
 def test_dimmer_config_applies_turn_on_default() -> None:
-    """A dimmer without a stored turn-on brightness uses the default."""
+    """A dimmer config applies its default and respects a stored override."""
     config = DimmerConfig.from_subentry({"entity_id": "light.wall", "name": "Wall"})
     assert config.entity_id == "light.wall"
-    assert config.turn_on_brightness == 20
-
-
-def test_dimmer_config_parses_provided_values() -> None:
-    """Provided values override the defaults."""
-    config = DimmerConfig.from_subentry(
-        {
-            "entity_id": "light.wall",
-            "name": "Wall",
-            "turn_on_brightness": 35,
-        }
+    assert config.turn_on_brightness == 30
+    configured = DimmerConfig.from_subentry(
+        {"entity_id": "light.wall", "name": "Wall", "turn_on_brightness": 35}
     )
-    assert config.turn_on_brightness == 35
+    assert configured.turn_on_brightness == 35
 
 
 def test_light_config_parses_mapping() -> None:
@@ -52,7 +44,7 @@ def test_button_config_applies_runtime_defaults() -> None:
     assert config.click_event_type == "click"
     assert config.double_click_event_type == "double_click"
     assert config.hold_event_type == "hold"
-    assert config.click_brightness == 20
+    assert config.click_brightness == 30
     assert config.double_click_brightness == 80
     assert config.hold_dim_amount == 15
     assert config.hold_off_delay_seconds == 30
@@ -60,7 +52,7 @@ def test_button_config_applies_runtime_defaults() -> None:
 
 
 def test_button_config_parses_provided_values() -> None:
-    """Provided values override the defaults."""
+    """Configured values override the button defaults."""
     config = ButtonConfig.from_subentry(
         {
             "entity_id": "event.wall",

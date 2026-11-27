@@ -62,7 +62,8 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [x] Optional per-zone logging for dimmer changes and button events
 - [x] Click and double-click set configured levels or toggle the zone off within
-  a 1-percentage-point margin (and at higher levels)
+  a 1-percentage-point margin (and at higher levels); a zone-off target leaves
+  dimmers on at 0%
 - [x] Hold briefly dips dimmers to acknowledge the event, restores their prior
   states, then waits to turn off or uses Home Assistant's built-in fade
   transition; moving a dimmer cancels the pending turn-off

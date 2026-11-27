@@ -41,15 +41,6 @@ def is_recognized_event(button: ButtonConfig, event_type: str) -> bool:
     )
 
 
-def decide_hold_off_mode(
-    fade_out_on_hold: bool, hold_off_delay_seconds: float
-) -> HoldOffMode:
-    """Choose how the hold ends the zone: fade now, off after a delay, or off now."""
-    if fade_out_on_hold:
-        return HoldOffMode.FADE
-    return HoldOffMode.DELAYED
-
-
 async def async_handle_button_event(
     zone: ZoneController,
     button: ButtonConfig,
@@ -70,7 +61,7 @@ async def async_handle_button_event(
             return
 
         if event_type == button.hold_event_type:
-            await _async_handle_hold(zone, button, button_entity, context)
+            await _async_handle_hold(zone, button, context)
             return
 
         if event_type == button.click_event_type:
@@ -94,7 +85,7 @@ async def async_handle_button_event(
             )
 
         await zone.async_apply_zone_level(
-            None if turn_off else target_pct,
+            pct=0.0 if turn_off else target_pct,
             only_brighten=not turn_off,
             context=context,
         )
@@ -103,23 +94,21 @@ async def async_handle_button_event(
 async def _async_handle_hold(
     zone: ZoneController,
     button: ButtonConfig,
-    button_entity: str,
     context: Context,
 ) -> None:
     """Acknowledge the hold, then wait-to-off or fade off."""
-    zone.mark_internal_context(context)
 
     active = zone.active_dimmer_brightnesses()
     # dim by 7 degres to indicate the hold was registered
     await zone.async_apply_zone_level(
-        max(3.0, active - 7),
+        pct=max(3.0, active - 7),
         only_brighten=False,
         context=context,
     )
 
     if button.fade_out_on_hold:
         await zone.async_apply_zone_level(
-            None,
+            pct=0.0,
             only_brighten=False,
             context=context,
             transition=button.hold_off_delay_seconds,

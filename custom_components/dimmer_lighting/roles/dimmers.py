@@ -36,28 +36,18 @@ class DimmerSyncPlan:
     """Dimmer commands that make every zone dimmer show one level."""
 
     turn_on: tuple[str, ...] = ()
-    turn_on_pct: float | None = None
-    turn_off: tuple[str, ...] = ()
+    turn_on_pct: float = 0.0
 
 
 def plan_dimmer_sync(
     dimmer_configs: Sequence[DimmerConfig],
     states: Mapping[str, State | None],
-    target_pct: float | None,
+    target_pct: float,
 ) -> DimmerSyncPlan:
     """Plan the commands that synchronize the zone's dimmers to one level.
 
-    Pure. ``target_pct=None`` plans turning every currently-on dimmer off.
+    Pure. A target of zero keeps each available dimmer on at minimum brightness.
     """
-    if target_pct is None:
-        turn_off = tuple(
-            config.entity_id
-            for config in dimmer_configs
-            if (state := states.get(config.entity_id)) is not None
-            and state.state == "on"
-        )
-        return DimmerSyncPlan(turn_off=turn_off)
-
     turn_on = tuple(
         config.entity_id
         for config in dimmer_configs
@@ -114,7 +104,7 @@ async def async_handle_dimmer_change(
             )
 
         await zone.async_apply_zone_level(
-            dimmer_pct if dimmer_on else None,
+            pct=dimmer_pct,
             only_brighten=only_brighten,
             context=context,
         )

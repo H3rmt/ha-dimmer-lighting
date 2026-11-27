@@ -73,67 +73,35 @@ class ZoneController:
 
     async def async_apply_zone_level(
         self,
-        level_pct: float | None,
         *,
+        pct: float,
         only_brighten: bool,
         context: Context,
         transition: float | None = None,
     ) -> None:
         """Apply a desired zone level to mapped lights, then sync the dimmers.
 
-        ``None`` turns the zone off. The context is marked internal so state
-        events caused by this zone's own service calls are ignored.
+        A zero level turns mapped lights off while keeping dimmers on at 0%.
+        The context is marked internal so service-call events are ignored.
         """
-        self.mark_internal_context(context)
-        if level_pct is None:
-            await self._async_apply_level(
-                dimmer_pct=0,
-                dimmer_on=False,
-                only_brighten=False,
-                target_dimmer_pct=None,
-                context=context,
-                transition=transition,
-            )
-            return
-
-        await self._async_apply_level(
-            dimmer_pct=level_pct,
-            dimmer_on=True,
-            only_brighten=only_brighten,
-            target_dimmer_pct=level_pct,
-            context=context,
-            transition=transition,
-        )
-
-    async def _async_apply_level(
-        self,
-        *,
-        dimmer_pct: float,
-        dimmer_on: bool,
-        only_brighten: bool,
-        target_dimmer_pct: float | None,
-        context: Context,
-        transition: float | None = None,
-    ) -> None:
-        """Plan from one state snapshot, then send light commands before dimmer sync."""
         light_plan = plan_light_actions(
             self.light_configs,
             self._entity_states(config.entity_id for config in self.light_configs),
-            dimmer_pct,
-            dimmer_on=dimmer_on,
+            pct,
             only_brighten=only_brighten,
             zone_name=self.zone_name,
         )
         dimmer_plan = plan_dimmer_sync(
             self.dimmer_configs,
             self._entity_states(self.dimmer_entities),
-            target_dimmer_pct,
+            pct,
         )
 
+        self.mark_internal_context(context)
         calls: list[Awaitable] = []
         calls += self._execute_light_plan(
             light_plan,
-            dimmer_pct=dimmer_pct,
+            dimmer_pct=pct,
             only_brighten=only_brighten,
             context=context,
             transition=transition,
@@ -194,17 +162,7 @@ class ZoneController:
         self, plan: DimmerSyncPlan, *, context: Context, transition: float | None
     ) -> list[Awaitable]:
         """Send the planned dimmer synchronization commands."""
-        if plan.turn_off:
-            return [
-                async_turn_off_entities(
-                    self.hass,
-                    list(plan.turn_off),
-                    zone_name=self.zone_name,
-                    context=context,
-                    transition=transition,
-                )
-            ]
-        if plan.turn_on and plan.turn_on_pct is not None:
+        if plan.turn_on:
             return [
                 async_turn_on_entities(
                     self.hass,
@@ -231,7 +189,7 @@ class ZoneController:
         await asyncio.sleep(delay_seconds)
         async with self.lock:
             await self.async_apply_zone_level(
-                None, only_brighten=False, context=context
+                pct=0.0, only_brighten=False, context=context
             )
 
     def cancel_pending_off(self) -> None:

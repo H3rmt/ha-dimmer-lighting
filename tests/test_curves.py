@@ -21,7 +21,6 @@ def test_linear_mapping_uses_input_range_and_output_limits() -> None:
     """Linear maps the midpoint of its input range to output midpoint."""
     result = calculate_light_brightness_pct(
         50,
-        dimmer_on=True,
         range_start=20,
         range_end=80,
         curve="linear",
@@ -32,8 +31,8 @@ def test_linear_mapping_uses_input_range_and_output_limits() -> None:
     assert result == 50
 
 
-def test_mapping_is_off_below_start_or_when_dimmer_is_off() -> None:
-    """A light below its configured activation range remains off."""
+def test_mapping_is_off_at_zero_or_below_start() -> None:
+    """A zero dimmer level or level below range leaves the mapped light off."""
     arguments = {
         "range_start": 20,
         "range_end": 80,
@@ -41,8 +40,8 @@ def test_mapping_is_off_below_start_or_when_dimmer_is_off() -> None:
         "brightness_min_pct": 2,
         "brightness_max_pct": 100,
     }
-    assert calculate_light_brightness_pct(19, dimmer_on=True, **arguments) is None
-    assert calculate_light_brightness_pct(50, dimmer_on=False, **arguments) is None
+    assert calculate_light_brightness_pct(0, **arguments) is None
+    assert calculate_light_brightness_pct(19, **arguments) is None
 
 
 def test_mapping_clamps_to_maximum_after_range_end() -> None:
@@ -50,7 +49,6 @@ def test_mapping_clamps_to_maximum_after_range_end() -> None:
     assert (
         calculate_light_brightness_pct(
             100,
-            dimmer_on=True,
             range_start=20,
             range_end=80,
             curve="linear",
