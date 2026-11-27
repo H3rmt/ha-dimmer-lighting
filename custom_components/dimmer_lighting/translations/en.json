@@ -80,20 +80,20 @@
           "description": "Add a switch to this zone. Configure the brightness it activates from the settings menu afterward.",
           "data": {
             "name": "Name",
-            "entity_id": "Switch entity"
+            "entity_id": "Light entity"
           },
           "data_description": {
-            "entity_id": "Select the switch that should activate this zone."
+            "entity_id": "Select the light entity used as a simple on/off control for this zone."
           }
         },
         "reconfigure": {
           "title": "Edit switch",
           "data": {
-            "entity_id": "Switch entity",
+            "entity_id": "Light entity",
             "turn_on_brightness": "Brightness when turned on"
           },
           "data_description": {
-            "entity_id": "Select the switch that should activate this zone.",
+            "entity_id": "Select the light entity used as a simple on/off control for this zone.",
             "turn_on_brightness": "The zone brightness to set when this switch is turned on."
           }
         }

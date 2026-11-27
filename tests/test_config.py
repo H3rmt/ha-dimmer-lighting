@@ -21,12 +21,12 @@ def test_dimmer_config_applies_turn_on_default() -> None:
 
 def test_switch_config_applies_turn_on_default() -> None:
     """A switch defaults to 30% and accepts a configured activation level."""
-    config = SwitchConfig.from_subentry({"entity_id": "switch.wall", "name": "Wall"})
+    config = SwitchConfig.from_subentry({"entity_id": "light.wall", "name": "Wall"})
     assert config.turn_on_brightness == 30
 
     configured = SwitchConfig.from_subentry(
         {
-            "entity_id": "switch.wall",
+            "entity_id": "light.wall",
             "name": "Wall",
             "turn_on_brightness": 45,
         }

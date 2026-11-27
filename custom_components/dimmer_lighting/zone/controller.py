@@ -16,9 +16,7 @@ from homeassistant.core import Context, HomeAssistant, State
 
 from ..commands import (
     async_turn_off_entities,
-    async_turn_off_switches,
     async_turn_on_entities,
-    async_turn_on_switches,
 )
 from ..config import ButtonConfig, DimmerConfig, LightConfig, SwitchConfig
 from ..const import (
@@ -99,6 +97,7 @@ class ZoneController:
         only_brighten: bool,
         context: Context,
         transition: float | None = None,
+        force_switch_on_entity_id: str | None = None,
     ) -> None:
         """Apply a desired zone level to mapped lights, then sync the dimmers.
 
@@ -125,6 +124,7 @@ class ZoneController:
             self.switch_configs,
             self._entity_states(self.switch_entities),
             zone_on=pct > 0,
+            force_on_entity_id=force_switch_on_entity_id,
         )
 
         self.mark_internal_context(context)
@@ -211,22 +211,23 @@ class ZoneController:
     def _execute_switch_plan(
         self, plan: SwitchSyncPlan, *, context: Context
     ) -> list[Awaitable]:
-        """Send the planned switch synchronization commands."""
+        """Send light-service commands for the configured switch lights."""
         calls: list[Awaitable] = []
-        if plan.turn_on:
+        for config in plan.turn_on:
             calls.append(
-                async_turn_on_switches(
+                async_turn_on_entities(
                     self.hass,
-                    list(plan.turn_on),
+                    [config.entity_id],
+                    config.turn_on_brightness,
                     zone_name=self.zone_name,
                     context=context,
                 )
             )
         if plan.turn_off:
             calls.append(
-                async_turn_off_switches(
+                async_turn_off_entities(
                     self.hass,
-                    list(plan.turn_off),
+                    [config.entity_id for config in plan.turn_off],
                     zone_name=self.zone_name,
                     context=context,
                 )

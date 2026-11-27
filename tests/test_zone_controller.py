@@ -123,11 +123,11 @@ def test_active_zone_brightness_uses_on_switch_when_no_dimmers_are_on() -> None:
     """Buttons can read the configured zone level from a switch-only zone."""
     controller = _controller()
     controller.dimmer_configs = []
-    controller.switch_configs = [SwitchConfig("switch.wall", "Wall", 42)]
+    controller.switch_configs = [SwitchConfig("light.wall", "Wall", 42)]
     controller.hass = SimpleNamespace(
         states=SimpleNamespace(
             get=lambda entity_id: (
-                State(entity_id, "on", {}) if entity_id == "switch.wall" else None
+                State(entity_id, "on", {}) if entity_id == "light.wall" else None
             )
         )
     )
@@ -136,46 +136,62 @@ def test_active_zone_brightness_uses_on_switch_when_no_dimmers_are_on() -> None:
 
 
 @pytest.mark.parametrize(
-    ("pct", "current_state", "service"),
-    [(35, "off", "turn_on"), (0, "on", "turn_off")],
+    ("pct", "current_state", "entity_id", "force_entity", "service"),
+    [
+        (35, "off", "light.wall", None, "async_turn_on_entities"),
+        (0, "on", "light.wall", None, "async_turn_off_entities"),
+        (42, "on", "light.wall", "light.wall", "async_turn_on_entities"),
+    ],
 )
 def test_zone_level_syncs_switch_on_and_off(
-    pct: float, current_state: str, service: str
+    pct: float,
+    current_state: str,
+    entity_id: str,
+    force_entity: str | None,
+    service: str,
 ) -> None:
     """Positive levels turn switches on; zero turns them off immediately."""
     controller = _controller()
     controller.light_configs = []
     controller.dimmer_configs = []
-    controller.switch_configs = [SwitchConfig("switch.wall", "Wall", 35)]
-    controller.switch_entities = ["switch.wall"]
+    controller.switch_configs = [SwitchConfig(entity_id, "Wall", 35)]
+    controller.switch_entities = [entity_id]
     controller.debug_enabled = False
     controller.hass = SimpleNamespace(
         states=SimpleNamespace(
             get=lambda entity_id: (
                 State(entity_id, current_state, {})
-                if entity_id == "switch.wall"
+                if entity_id == controller.switch_entities[0]
                 else None
             )
         )
     )
     controller.mark_internal_context = Mock()
     context = Context()
-    switch_service = (
-        "async_turn_on_switches" if service == "turn_on" else "async_turn_off_switches"
-    )
-
     with patch.object(
-        controller_module, switch_service, new_callable=AsyncMock
+        controller_module, service, new_callable=AsyncMock
     ) as service_call:
-        asyncio.run(
-            controller.async_apply_zone_level(
-                pct=pct, only_brighten=False, context=context
-            )
-        )
+        apply_kwargs = {
+            "pct": pct,
+            "only_brighten": False,
+            "context": context,
+        }
+        if force_entity is not None:
+            apply_kwargs["force_switch_on_entity_id"] = force_entity
+        asyncio.run(controller.async_apply_zone_level(**apply_kwargs))
 
-    service_call.assert_awaited_once_with(
-        controller.hass,
-        ["switch.wall"],
-        zone_name="Test",
-        context=context,
-    )
+    if service == "async_turn_on_entities":
+        service_call.assert_awaited_once_with(
+            controller.hass,
+            [entity_id],
+            35,
+            zone_name="Test",
+            context=context,
+        )
+    else:
+        service_call.assert_awaited_once_with(
+            controller.hass,
+            [entity_id],
+            zone_name="Test",
+            context=context,
+        )

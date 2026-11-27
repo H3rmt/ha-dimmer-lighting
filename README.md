@@ -22,9 +22,9 @@ After creating a zone, add subitems to it:
   range, curve, and output-brightness limits.
 - **Button** — one event entity with event-type, brightness, hold, and optional
   fade-down settings.
-- **Switch** — one switch entity that turns the zone on at a configured
-  brightness. It mirrors the zone's on/off state and turns off immediately when
-  the zone reaches 0%.
+- **Switch** — one light entity used as a simple on/off control that turns the
+  zone on at a configured brightness. It mirrors the zone's on/off state and
+  turns off immediately when the zone reaches 0%.
 
 All dimmers in the zone drive its configured lights; buttons and switches in the
 zone act on its lights and synchronize with the dimmers. These are configuration

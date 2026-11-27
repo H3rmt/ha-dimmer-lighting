@@ -31,6 +31,13 @@ def test_create_forms_only_request_name_and_entity() -> None:
         assert set(flow_type.create_schema.schema) == {CONF_NAME, CONF_ENTITY_ID}
 
 
+def test_switch_selector_accepts_light_entities_only() -> None:
+    """The switch role is implemented with a light entity."""
+    selector = SwitchSubentryFlow.create_schema.schema[CONF_ENTITY_ID]
+
+    assert selector.config["domain"] == ["light"]
+
+
 def test_light_create_persists_default_mapping_for_later_configuration() -> None:
     """A basic light creation still stores a complete initial mapping."""
     create_entry = Mock(return_value="created")

@@ -9,7 +9,6 @@ from homeassistant.core import Context, State
 
 from custom_components.dimmer_lighting.config import SwitchConfig
 from custom_components.dimmer_lighting.roles.switches import (
-    SwitchSyncPlan,
     async_handle_switch_change,
     plan_switch_sync,
 )
@@ -24,32 +23,33 @@ def _state(entity_id: str, state: str) -> State:
 
 
 @pytest.mark.parametrize(
-    ("zone_on", "expected"),
+    ("zone_on", "expected_on", "expected_off"),
     [
-        (True, SwitchSyncPlan(turn_on=("switch.off",))),
-        (False, SwitchSyncPlan(turn_off=("switch.on",))),
+        (True, ("light.off",), ()),
+        (False, (), ("light.on",)),
     ],
 )
 def test_plan_switch_sync_matches_zone_state(
-    zone_on: bool, expected: SwitchSyncPlan
+    zone_on: bool, expected_on: tuple[str, ...], expected_off: tuple[str, ...]
 ) -> None:
     """Switch plans mirror zone on/off and skip unavailable entities."""
     plan = plan_switch_sync(
         [
-            _switch("switch.on"),
-            _switch("switch.off"),
-            _switch("switch.unavailable"),
-            _switch("switch.missing"),
+            _switch("light.on"),
+            _switch("light.off"),
+            _switch("light.unavailable"),
+            _switch("light.missing"),
         ],
         {
-            "switch.on": _state("switch.on", "on"),
-            "switch.off": _state("switch.off", "off"),
-            "switch.unavailable": _state("switch.unavailable", "unavailable"),
+            "light.on": _state("light.on", "on"),
+            "light.off": _state("light.off", "off"),
+            "light.unavailable": _state("light.unavailable", "unavailable"),
         },
         zone_on=zone_on,
     )
 
-    assert plan == expected
+    assert tuple(config.entity_id for config in plan.turn_on) == expected_on
+    assert tuple(config.entity_id for config in plan.turn_off) == expected_off
 
 
 @pytest.mark.parametrize(
@@ -64,7 +64,7 @@ def test_switch_transition_applies_zone_level(
 ) -> None:
     """Turning the switch on sets its level; turning it off sets zone zero."""
     context = Context()
-    config = _switch("switch.wall", 42)
+    config = _switch("light.wall", 42)
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
@@ -86,17 +86,20 @@ def test_switch_transition_applies_zone_level(
         )
     )
 
-    zone.async_apply_zone_level.assert_awaited_once_with(
-        pct=expected_pct,
-        only_brighten=only_brighten,
-        context=context,
-    )
+    call_kwargs = {
+        "pct": expected_pct,
+        "only_brighten": only_brighten,
+        "context": context,
+    }
+    if new_state == "on":
+        call_kwargs["force_switch_on_entity_id"] = config.entity_id
+    zone.async_apply_zone_level.assert_awaited_once_with(**call_kwargs)
 
 
 def test_switch_attribute_change_does_not_reapply_level() -> None:
     """Only an on/off transition, not an attribute update, controls the zone."""
     context = Context()
-    config = _switch("switch.wall")
+    config = _switch("light.wall")
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
@@ -114,3 +117,35 @@ def test_switch_attribute_change_does_not_reapply_level() -> None:
 
     zone.cancel_pending_off.assert_not_called()
     zone.async_apply_zone_level.assert_not_awaited()
+
+
+def test_light_entity_switch_forces_its_configured_activation_brightness() -> None:
+    """A light-backed switch explicitly applies its configured turn-on level."""
+    context = Context()
+    config = _switch("light.wohnzimmer_switch_4_light_2", 42)
+    zone = SimpleNamespace(
+        lock=asyncio.Lock(),
+        is_internal_context=Mock(return_value=False),
+        cancel_pending_off=Mock(),
+        switch_by_entity={config.entity_id: config},
+        zone_name="Test",
+        debug_enabled=False,
+        async_apply_zone_level=AsyncMock(),
+    )
+
+    asyncio.run(
+        async_handle_switch_change(
+            zone,
+            config.entity_id,
+            _state(config.entity_id, "off"),
+            _state(config.entity_id, "on"),
+            context,
+        )
+    )
+
+    zone.async_apply_zone_level.assert_awaited_once_with(
+        pct=42,
+        only_brighten=True,
+        context=context,
+        force_switch_on_entity_id=config.entity_id,
+    )

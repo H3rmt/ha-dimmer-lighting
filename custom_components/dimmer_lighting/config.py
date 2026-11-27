@@ -58,7 +58,7 @@ class DimmerConfig:
 
 @dataclass(frozen=True)
 class SwitchConfig:
-    """One on/off switch input of a zone."""
+    """One light entity used as an on/off input of a zone."""
 
     entity_id: str
     name: str

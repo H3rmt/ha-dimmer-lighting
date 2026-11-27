@@ -14,12 +14,12 @@ from .base import RoleSubentryFlow, entity_selector, number_selector
 CREATE_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_NAME): selector.TextSelector(),
-        probatio.Required(CONF_ENTITY_ID): entity_selector("switch"),
+        probatio.Required(CONF_ENTITY_ID): entity_selector("light"),
     }
 )
 RECONFIGURE_SCHEMA = probatio.Schema(
     {
-        probatio.Required(CONF_ENTITY_ID): entity_selector("switch"),
+        probatio.Required(CONF_ENTITY_ID): entity_selector("light"),
         probatio.Required(
             CONF_SWITCH_TURN_ON_BRIGHTNESS,
             default=DEFAULT_SWITCH_TURN_ON_BRIGHTNESS,
