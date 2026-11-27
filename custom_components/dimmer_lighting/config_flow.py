@@ -16,12 +16,31 @@ from homeassistant.const import CONF_NAME
 from homeassistant.core import callback
 from homeassistant.helpers import selector
 
-from .const import CONF_DEBUG, DOMAIN
+from .const import (
+    CONF_DEBUG,
+    CONF_DIMMER_OFF_DELAY_SECONDS,
+    DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+    DOMAIN,
+)
 from .subentries import SUPPORTED_SUBENTRY_FLOWS
 
 ZONE_SCHEMA = probatio.Schema({probatio.Required(CONF_NAME): selector.TextSelector()})
 OPTIONS_SCHEMA = probatio.Schema(
-    {probatio.Required(CONF_DEBUG, default=False): selector.BooleanSelector()}
+    {
+        probatio.Required(CONF_DEBUG, default=False): selector.BooleanSelector(),
+        probatio.Required(
+            CONF_DIMMER_OFF_DELAY_SECONDS,
+            default=DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=300,
+                step=1,
+                unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+    }
 )
 
 
@@ -74,7 +93,7 @@ class ZoneOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Configure debugging for this zone."""
+        """Configure debugging and the dimmer off delay for this zone."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
@@ -82,6 +101,12 @@ class ZoneOptionsFlow(OptionsFlow):
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
                 OPTIONS_SCHEMA,
-                {CONF_DEBUG: self.config_entry.options.get(CONF_DEBUG, False)},
+                {
+                    CONF_DEBUG: self.config_entry.options.get(CONF_DEBUG, False),
+                    CONF_DIMMER_OFF_DELAY_SECONDS: self.config_entry.options.get(
+                        CONF_DIMMER_OFF_DELAY_SECONDS,
+                        DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+                    ),
+                },
             ),
         )

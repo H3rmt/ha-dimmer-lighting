@@ -4,6 +4,7 @@ import logging
 
 DOMAIN = "dimmer_lighting"
 CONF_DEBUG = "debug"
+CONF_DIMMER_OFF_DELAY_SECONDS = "dimmer_off_delay_seconds"
 
 SUBENTRY_DIMMER = "dimmer"
 SUBENTRY_LIGHT = "light"
@@ -18,6 +19,7 @@ CONF_LIGHT_BRIGHTNESS_MAX = "brightness_max"
 CONF_DIMMER_TURN_ON_BRIGHTNESS = "turn_on_brightness"
 
 DEFAULT_TURN_ON_BRIGHTNESS = 30
+DEFAULT_DIMMER_OFF_DELAY_SECONDS = 0
 
 CONF_BUTTON_EVENT_TYPE_CLICK = "click_event_type"
 CONF_BUTTON_EVENT_TYPE_DOUBLE = "double_click_event_type"

@@ -18,7 +18,9 @@ from ..commands import async_turn_off_entities, async_turn_on_entities
 from ..config import ButtonConfig, DimmerConfig, LightConfig
 from ..const import (
     CONF_DEBUG,
+    CONF_DIMMER_OFF_DELAY_SECONDS,
     DEBUG_LOGGER,
+    DEFAULT_DIMMER_OFF_DELAY_SECONDS,
     SUBENTRY_BUTTON,
     SUBENTRY_DIMMER,
     SUBENTRY_LIGHT,
@@ -45,6 +47,9 @@ class ZoneController:
         self.entry = entry
         self.zone_name = entry.title
         self.debug_enabled = entry.options.get(CONF_DEBUG, False)
+        self.dimmer_off_delay_seconds = entry.options.get(
+            CONF_DIMMER_OFF_DELAY_SECONDS, DEFAULT_DIMMER_OFF_DELAY_SECONDS
+        )
 
         self.dimmer_configs: list[DimmerConfig] = [
             DimmerConfig.from_subentry(subentry.data)
@@ -70,6 +75,7 @@ class ZoneController:
         self._internal_contexts: deque[str] = deque()
         self._internal_context_ids: set[str] = set()
         self._pending_off_task: asyncio.Task[None] | None = None
+        self._pending_dimmer_off_task: asyncio.Task[None] | None = None
 
     async def async_apply_zone_level(
         self,
@@ -81,9 +87,13 @@ class ZoneController:
     ) -> None:
         """Apply a desired zone level to mapped lights, then sync the dimmers.
 
-        A zero level turns mapped lights off while keeping dimmers on at 0%.
+        A zero level turns mapped lights off and keeps dimmers at 0% until the
+        configured off delay expires; a zero-second delay leaves them on.
         The context is marked internal so service-call events are ignored.
         """
+        if pct != 0:
+            self.cancel_pending_dimmer_off()
+
         light_plan = plan_light_actions(
             self.light_configs,
             self._entity_states(config.entity_id for config in self.light_configs),
@@ -111,6 +121,8 @@ class ZoneController:
         )
         # await actuall tasks
         await asyncio.gather(*calls)
+        if pct == 0:
+            self.schedule_delayed_dimmer_off(context)
 
     def _execute_light_plan(
         self,
@@ -184,6 +196,39 @@ class ZoneController:
             f"{self.zone_name} delayed off",
         )
 
+    def schedule_delayed_dimmer_off(self, context: Context) -> None:
+        """Turn dimmers off after the configured zero-level delay."""
+        self.cancel_pending_dimmer_off()
+        if self.dimmer_off_delay_seconds <= 0 or not self.dimmer_entities:
+            return
+        self._pending_dimmer_off_task = self.entry.async_create_background_task(
+            self.hass,
+            self._async_delayed_dimmer_off(self.dimmer_off_delay_seconds, context),
+            f"{self.zone_name} delayed dimmer off",
+        )
+
+    async def _async_delayed_dimmer_off(
+        self, delay_seconds: float, context: Context
+    ) -> None:
+        """Turn off dimmers still on at zero after the configured delay."""
+        await asyncio.sleep(delay_seconds)
+        async with self.lock:
+            dimmers_to_turn_off = [
+                entity_id
+                for entity_id in self.dimmer_entities
+                if (state := self.hass.states.get(entity_id)) is not None
+                and state.state == "on"
+            ]
+            if not dimmers_to_turn_off:
+                return
+            self.mark_internal_context(context)
+            await async_turn_off_entities(
+                self.hass,
+                dimmers_to_turn_off,
+                zone_name=self.zone_name,
+                context=context,
+            )
+
     async def _async_delayed_off(self, delay_seconds: float, context: Context) -> None:
         """Turn the zone off after the delay unless a new input cancels it."""
         await asyncio.sleep(delay_seconds)
@@ -193,10 +238,20 @@ class ZoneController:
             )
 
     def cancel_pending_off(self) -> None:
-        """Cancel a scheduled zone turn-off before other zone activity."""
+        """Cancel scheduled zone and dimmer turn-offs before other activity."""
         if self._pending_off_task is not None and not self._pending_off_task.done():
             self._pending_off_task.cancel()
         self._pending_off_task = None
+        self.cancel_pending_dimmer_off()
+
+    def cancel_pending_dimmer_off(self) -> None:
+        """Cancel the final dimmer turn-off when the zone becomes active."""
+        if (
+            self._pending_dimmer_off_task is not None
+            and not self._pending_dimmer_off_task.done()
+        ):
+            self._pending_dimmer_off_task.cancel()
+        self._pending_dimmer_off_task = None
 
     def active_dimmer_brightnesses(self) -> float:
         """Return brightness percentages of the first dimmer,

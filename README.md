@@ -26,6 +26,10 @@ After creating a zone, add subitems to it:
 All dimmers in the zone drive its configured lights; buttons in that zone act on
 its dimmers. These are configuration subentries, not synthetic HA devices.
 
+In the zone options, **Delay dimmer shutoff after reaching 0%** controls how long
+dimmers remain on at 0% after a zero/off request. The default is `0`, which
+leaves dimmers on at 0%; values above zero turn them off after that many seconds.
+
 ## Code layout
 
 - `config_flow.py` creates a zone and exposes zone options.
@@ -68,6 +72,7 @@ its dimmers. These are configuration subentries, not synthetic HA devices.
   states, then waits to turn off or uses Home Assistant's built-in fade
   transition; moving a dimmer cancels the pending turn-off
 - [x] Dimmer synchronization and light brightness mapping
+- [x] Configurable delay before dimmers switch off after a zero-level request
 - [x] Brightness increases only brighten mapped lights; decreases apply the mapped target
 - [x] Curve and button-toggle tests
 - [ ] Integration diagnostics

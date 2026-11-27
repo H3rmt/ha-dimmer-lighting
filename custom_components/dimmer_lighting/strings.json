@@ -20,12 +20,14 @@
     "step": {
       "init": {
         "title": "Zone settings",
-        "description": "Control diagnostic logging for this zone.",
+        "description": "Control diagnostic logging and dimmer shutoff timing for this zone.",
         "data": {
-          "debug": "Enable debugging"
+          "debug": "Enable debugging",
+          "dimmer_off_delay_seconds": "Delay dimmer shutoff after reaching 0%"
         },
         "data_description": {
-          "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log."
+          "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log.",
+          "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%."
         }
       }
     }
