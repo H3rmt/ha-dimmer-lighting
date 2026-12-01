@@ -43,3 +43,7 @@ DEFAULT_DOUBLE_CLICK_BRIGHTNESS = 80
 BRIGHTNESS_TOLERANCE_PCT = 1.0
 
 DEBUG_LOGGER = logging.getLogger("custom_components.dimmer_lighting.debug")
+# Every call site is gated by the zone's debug option. Set an explicit level so
+# those INFO records are not suppressed by Home Assistant's inherited logger
+# level when a user enables per-zone debugging.
+DEBUG_LOGGER.setLevel(logging.INFO)
