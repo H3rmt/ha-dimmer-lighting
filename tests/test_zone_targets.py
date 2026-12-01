@@ -107,3 +107,31 @@ def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None
         controller._async_apply_zone_level_once.assert_awaited_once()
 
     asyncio.run(exercise())
+
+
+def test_shortest_fade_still_spans_its_duration(make_zone_controller) -> None:
+    """A one-second fade keeps a start/end pair instead of turning off at once."""
+
+    async def exercise() -> None:
+        controller = _controller(make_zone_controller)
+        controller.applied_pct = 100
+        context = Context()
+
+        await controller.async_apply_zone_level(
+            pct=0,
+            only_brighten=False,
+            context=context,
+            transition=1,
+        )
+        await asyncio.sleep(0.05)
+
+        # The lone fade frame is deferred, so nothing applies yet.
+        controller._async_apply_zone_level_once.assert_not_awaited()
+        assert controller.applied_pct == 100
+
+        await asyncio.sleep(1.1)
+        controller._async_apply_zone_level_once.assert_awaited_once()
+        assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 0
+        assert controller.applied_pct == 0
+
+    asyncio.run(exercise())

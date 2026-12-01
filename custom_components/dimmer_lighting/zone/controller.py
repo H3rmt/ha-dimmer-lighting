@@ -225,7 +225,10 @@ class ZoneController:
 
     async def async_fade_off(self, context: Context) -> None:
         """Acknowledge with a dip, then fade the zone continuously to off."""
-        active = self.active_zone_brightness()
+        # A repeat hold during an in-progress fade-off sees target_pct already
+        # at 0; acknowledge from the level actually applied to the lights so
+        # the dip starts from real brightness instead of jumping straight to 3%.
+        active = self.applied_pct
         await self.async_apply_zone_level(
             pct=max(3.0, active - self.hold_dim_amount),
             only_brighten=False,
@@ -266,10 +269,25 @@ class ZoneController:
                 levels = [
                     start_pct + delta * step / steps for step in range(1, steps + 1)
                 ]
+                if steps == 1:
+                    # A fade shorter than one step would otherwise apply its
+                    # lone frame immediately, behaving like an instant off;
+                    # defer it so the fade interval still elapses.
+                    levels = [None, target_pct]
 
             completed = True
             interval = duration / max(1, len(levels) - 1)
             for index, level in enumerate(levels):
+                if level is None:
+                    try:
+                        await asyncio.wait_for(self._target_changed.wait(), interval)
+                    except TimeoutError:
+                        pass
+                    else:
+                        completed = False
+                        break
+                    continue
+
                 if revision != self._target_revision:
                     completed = False
                     break

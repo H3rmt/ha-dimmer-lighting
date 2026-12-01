@@ -113,7 +113,7 @@ def test_active_zone_brightness_returns_zone_target(make_zone_controller) -> Non
 def test_fade_off_dips_then_fades_to_zero(make_zone_controller) -> None:
     """The fade-off sequence dips instantly, then fades to off."""
     controller = make_zone_controller(
-        active_zone_brightness=Mock(return_value=60),
+        applied_pct=60,
         hold_dim_amount=15,
         fade_off_seconds=30,
     )
@@ -127,6 +127,25 @@ def test_fade_off_dips_then_fades_to_zero(make_zone_controller) -> None:
     assert "transition" not in first.kwargs
     assert second.kwargs["pct"] == 0
     assert second.kwargs["transition"] == 30
+
+
+def test_fade_off_dips_from_applied_level_during_a_fade(
+    make_zone_controller,
+) -> None:
+    """A repeat hold mid-fade dips from the applied level, not the pending zero."""
+    controller = make_zone_controller(
+        target_pct=0,
+        applied_pct=60,
+        hold_dim_amount=15,
+        fade_off_seconds=30,
+    )
+    controller.async_apply_zone_level = AsyncMock()
+    context = Context()
+
+    asyncio.run(controller.async_fade_off(context))
+
+    first, _ = controller.async_apply_zone_level.await_args_list
+    assert first.kwargs["pct"] == 45
 
 
 def test_restore_seeds_level_when_no_state_is_readable(make_zone_controller) -> None:
