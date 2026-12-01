@@ -54,7 +54,6 @@ def _light(
     """Build a linear light mapping with a configurable activation range."""
     return LightConfig(
         entity_id=entity_id,
-        name=entity_id,
         range_start=range_start,
         range_end=range_end,
         curve="linear",

@@ -81,9 +81,6 @@ async def async_handle_dimmer_change(
     if zone.is_internal_context(context):
         return
 
-    if zone.is_internal_context(context):
-        return
-
     config = zone.dimmer_by_entity[entity_id]
     dimmer_on = new_state.state == "on"
     dimmer_pct = dimmer_level_pct(config, new_state) if dimmer_on else 0.0

@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from homeassistant.core import Context, State
 
-from custom_components.dimmer_lighting.config import SwitchConfig
+from custom_components.dimmer_lighting.config import DimmerConfig, SwitchConfig
 from custom_components.dimmer_lighting.zone import controller as controller_module
 
 
@@ -195,6 +195,24 @@ def test_restore_ignored_once_the_zone_is_active(make_zone_controller) -> None:
     assert controller.target_pct == 7
 
 
+def test_initial_brightness_uses_dimmer_fallback_when_attribute_is_missing(
+    make_zone_controller,
+) -> None:
+    """An already-on dimmer without brightness uses its configured fallback."""
+    controller = make_zone_controller(
+        dimmer_configs=[DimmerConfig("light.dimmer", turn_on_brightness=35)],
+        hass=SimpleNamespace(
+            states=SimpleNamespace(
+                get=lambda entity_id: (
+                    State(entity_id, "on", {}) if entity_id == "light.dimmer" else None
+                )
+            )
+        ),
+    )
+
+    assert controller._initial_zone_brightness() == 35
+
+
 @pytest.mark.parametrize(
     ("pct", "current_state", "entity_id", "force_entity", "service"),
     [
@@ -214,7 +232,7 @@ def test_zone_level_syncs_switch_on_and_off(
     """Positive levels turn switches on; zero turns them off immediately."""
     controller = make_zone_controller(
         light_configs=[],
-        switch_configs=[SwitchConfig(entity_id, "Wall", 35)],
+        switch_configs=[SwitchConfig(entity_id, 35)],
         switch_entities=[entity_id],
         debug_enabled=False,
         hass=SimpleNamespace(

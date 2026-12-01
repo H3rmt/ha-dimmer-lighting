@@ -17,9 +17,7 @@ from custom_components.dimmer_lighting.roles.dimmers import (
 
 
 def _config(entity_id: str, turn_on_brightness: float = 20) -> DimmerConfig:
-    return DimmerConfig(
-        entity_id=entity_id, name=entity_id, turn_on_brightness=turn_on_brightness
-    )
+    return DimmerConfig(entity_id=entity_id, turn_on_brightness=turn_on_brightness)
 
 
 def _state(entity_id: str, state: str, brightness: float | None = None) -> State:

@@ -31,7 +31,6 @@ def make_zone_controller():
         controller.switch_entities = []
         controller._pending_dimmer_off_task = None
         controller._target_revision = 0
-        controller._activity_revision = 0
         controller._pending_target = None
         controller._target_changed = asyncio.Event()
         controller._target_worker = None

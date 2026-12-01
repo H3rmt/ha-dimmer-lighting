@@ -15,7 +15,7 @@ from custom_components.dimmer_lighting.roles.switches import (
 
 
 def _switch(entity_id: str, brightness: float = 30) -> SwitchConfig:
-    return SwitchConfig(entity_id, entity_id, brightness)
+    return SwitchConfig(entity_id, brightness)
 
 
 def _state(entity_id: str, state: str) -> State:

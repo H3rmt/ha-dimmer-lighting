@@ -49,33 +49,50 @@ then the zone fades continuously to 0% over the **Fade-off duration** (default
 change — clicks, switches, dimmer moves, and the number entity — is instant,
 and any new input cancels a running fade.
 
+## Architecture
+
+Each config entry is one zone. Setup parses its dimmer, light, button, and
+switch subentries into typed runtime config, creates one `ZoneController`,
+registers state listeners, and adds the zone's **Brightness** and **Fade off**
+entities.
+
+At runtime, state listeners route dimmer, switch, and button events to the
+corresponding role handler. The controller tracks its own Home Assistant
+contexts so service-call echoes are ignored instead of becoming new inputs.
+Role handlers interpret input and request a zone level; their planning
+functions decide what should happen but do not call Home Assistant services.
+The controller serializes changes under a per-zone lock, snapshots current
+entity states, applies the light/dimmer/switch plans, and sends commands through
+`commands.py`.
+
+The controller keeps both a requested `target_pct` and an `applied_pct`:
+immediate requests update both after applying, while a fade updates the applied
+level one frame at a time. Fade requests are coalesced and revision-checked, so
+a newer input cancels an older fade. The Brightness number reports the applied
+level and can also request a new target. A restored number value is only used as
+a startup fallback when no dimmer or switch state is readable.
+
 ## Code layout
 
-- `config_flow.py` creates a zone and exposes zone options.
-- `subentries/` contains the shared form logic and separate dimmer, light,
-  button, and switch forms.
-- `config.py` contains the typed per-role config dataclasses parsed once from
-  subentry data, including their runtime defaults.
-- `zone/` coordinates one zone at runtime:
-  - `controller.py` owns the zone's shared state and is the only module that
-    triggers commands: it snapshots entity states, asks the role modules for
-    plans, and sends light, dimmer, and switch commands under the zone lock. It
-    also handles internal-context filtering and the cancellable fade-off
-    sequence.
-  - `listeners.py` subscribes to entity changes and routes dimmer, switch, and
-    button events to their role handlers.
-- `roles/` contains one decision module per configured entry. They interpret
-  inputs and produce plans, and never send commands themselves:
-  - `dimmers.py` interprets dimmer changes and plans dimmer synchronization.
-  - `switches.py` interprets on/off switch changes and plans switch
-    synchronization with the zone.
-  - `buttons.py` contains the pure button decisions (toggle margin, hold
-    modes) and the button event handler.
-  - `lights.py` contains the pure per-light action policy and command
-    planning, with `curves.py` holding the pure curve calculations.
-- `commands.py` is the only module that calls Home Assistant services (lights).
-- `const.py` and `utils.py` hold shared constants and state helpers.
-- `__init__.py` owns config-entry setup, runtime data, and reload-on-change.
+- `config_flow.py` creates a zone and exposes zone options; `subentries/`
+  contains shared form behavior and the per-role forms.
+- `config.py` parses subentry data into typed runtime configs. User-facing
+  subentry names remain in Home Assistant config; runtime configs keep only
+  values used by the controller and role logic.
+- `zone/controller.py` owns shared zone state, coordination, locking, fades,
+  delayed dimmer shutoff, and internal-context tracking.
+- `zone/listeners.py` subscribes to external dimmer, switch, and button state
+  changes and routes them to `roles/`.
+- `roles/` contains role-specific event interpretation and pure planners:
+  `dimmers.py`, `switches.py`, and `buttons.py` handle their respective inputs;
+  `lights.py` plans mapped light actions; `curves.py` calculates brightness
+  mappings.
+- `number.py` and `button.py` expose the zone-level Brightness and Fade off
+  entities.
+- `commands.py` is the only module that calls Home Assistant light services.
+  `const.py` and `utils.py` hold shared constants and state helpers.
+- `__init__.py` owns config-entry setup, runtime data, platform forwarding, and
+  reload-on-change.
 
 ## Development status
 
@@ -97,7 +114,8 @@ and any new input cancels a running fade.
 - [x] Dimmer synchronization and light brightness mapping
 - [x] Configurable delay before dimmers switch off after a zero-level request
 - [x] Brightness increases only brighten mapped lights; decreases apply the mapped target
-- [x] Curve and button-toggle tests
+- [x] Unit tests for config flows, curve/light/dimmer/switch/button decisions,
+  zone targets, fade cancellation, restoration, and delayed shutoff
 - [ ] Integration diagnostics
 
 When zone debugging is enabled, diagnostic messages use the

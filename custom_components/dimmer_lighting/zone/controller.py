@@ -35,10 +35,9 @@ from ..const import (
     SUBENTRY_LIGHT,
     SUBENTRY_SWITCH,
 )
-from ..roles.dimmers import DimmerSyncPlan, plan_dimmer_sync
+from ..roles.dimmers import DimmerSyncPlan, dimmer_level_pct, plan_dimmer_sync
 from ..roles.lights import LightAction, LightPlanEntry, plan_light_actions
 from ..roles.switches import SwitchSyncPlan, plan_switch_sync
-from ..utils import brightness_percent
 
 _MAX_INTERNAL_CONTEXTS = 128
 # Fades apply at most one frame per second and light to limit service traffic.
@@ -103,7 +102,6 @@ class ZoneController:
         self._internal_context_ids: set[str] = set()
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
         self._target_revision = 0
-        self._activity_revision = 0
         self._pending_target: (
             tuple[int, float, Context, str | None, str | None, float] | None
         ) = None
@@ -118,9 +116,7 @@ class ZoneController:
         for config in self.dimmer_configs:
             state = self.hass.states.get(config.entity_id)
             if state is not None and state.state == "on":
-                pct = brightness_percent(state)
-                if pct is not None:
-                    return pct
+                return dimmer_level_pct(config, state)
         for config in self.switch_configs:
             state = self.hass.states.get(config.entity_id)
             if state is not None and state.state == "on":
@@ -159,7 +155,6 @@ class ZoneController:
         """Invalidate delayed actions as soon as a real input event arrives."""
         if self.is_internal_context(context):
             return
-        self._activity_revision += 1
         self._target_revision += 1
         self._pending_target = None
         self._target_changed.set()
@@ -466,14 +461,12 @@ class ZoneController:
         if self.dimmer_off_delay_seconds <= 0 or not self.dimmer_entities:
             return
         revision = self._target_revision if revision is None else revision
-        activity_revision = self._activity_revision
         self._pending_dimmer_off_task = self.entry.async_create_background_task(
             self.hass,
             self._async_delayed_dimmer_off(
                 self.dimmer_off_delay_seconds,
                 context,
                 revision=revision,
-                activity_revision=activity_revision,
             ),
             f"{self.zone_name} delayed dimmer off",
         )
@@ -484,17 +477,11 @@ class ZoneController:
         context: Context,
         *,
         revision: int | None = None,
-        activity_revision: int | None = None,
     ) -> None:
         """Turn off dimmers still on at zero after the configured delay."""
         await asyncio.sleep(delay_seconds)
         async with self.lock:
             if revision is not None and revision != self._target_revision:
-                return
-            if (
-                activity_revision is not None
-                and activity_revision != self._activity_revision
-            ):
                 return
             if self.target_pct != 0:
                 return

@@ -60,9 +60,6 @@ async def async_handle_switch_change(
     if zone.is_internal_context(context):
         return
 
-    if zone.is_internal_context(context):
-        return
-
     config = zone.switch_by_entity[entity_id]
     zone_on = new_state.state == "on"
     pct = config.turn_on_brightness if zone_on else 0.0

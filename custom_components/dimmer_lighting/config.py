@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
+from homeassistant.const import CONF_ENTITY_ID
 
 from .const import (
     CONF_BUTTON_DOUBLE_BRIGHTNESS,
@@ -36,7 +36,6 @@ class DimmerConfig:
     """One dimmer input of a zone."""
 
     entity_id: str
-    name: str
     turn_on_brightness: float
 
     @classmethod
@@ -44,7 +43,6 @@ class DimmerConfig:
         """Parse one dimmer subentry's data, applying runtime defaults."""
         return cls(
             entity_id=data[CONF_ENTITY_ID],
-            name=data[CONF_NAME],
             turn_on_brightness=float(
                 data.get(CONF_DIMMER_TURN_ON_BRIGHTNESS, DEFAULT_TURN_ON_BRIGHTNESS)
             ),
@@ -56,7 +54,6 @@ class SwitchConfig:
     """One light entity used as an on/off input of a zone."""
 
     entity_id: str
-    name: str
     turn_on_brightness: float
 
     @classmethod
@@ -64,7 +61,6 @@ class SwitchConfig:
         """Parse one switch subentry's data, applying runtime defaults."""
         return cls(
             entity_id=data[CONF_ENTITY_ID],
-            name=data[CONF_NAME],
             turn_on_brightness=float(
                 data.get(
                     CONF_SWITCH_TURN_ON_BRIGHTNESS,
@@ -79,7 +75,6 @@ class LightConfig:
     """One mapped light of a zone with its dimmer-to-brightness mapping."""
 
     entity_id: str
-    name: str
     range_start: float
     range_end: float
     curve: str
@@ -91,7 +86,6 @@ class LightConfig:
         """Parse one light subentry's data."""
         return cls(
             entity_id=data[CONF_ENTITY_ID],
-            name=data[CONF_NAME],
             range_start=float(data[CONF_RANGE_START]),
             range_end=float(data[CONF_RANGE_END]),
             curve=data[CONF_CURVE],
@@ -105,7 +99,6 @@ class ButtonConfig:
     """One button input of a zone with its press behavior."""
 
     entity_id: str
-    name: str
     click_event_type: str
     double_click_event_type: str
     hold_event_type: str
@@ -117,7 +110,6 @@ class ButtonConfig:
         """Parse one button subentry's data, applying runtime defaults."""
         return cls(
             entity_id=data[CONF_ENTITY_ID],
-            name=data[CONF_NAME],
             click_event_type=data.get(
                 CONF_BUTTON_EVENT_TYPE_CLICK, DEFAULT_CLICK_EVENT_TYPE
             ),
