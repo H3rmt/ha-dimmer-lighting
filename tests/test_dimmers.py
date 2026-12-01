@@ -96,25 +96,28 @@ def test_external_dimmer_off_applies_zero_level() -> None:
         "old_state_name",
         "old_brightness",
         "new_brightness",
+        "turn_on_brightness",
         "expected_pct",
         "only_brighten",
     ),
     [
-        ("off", 65, 80, 30, True),
-        ("on", 40, 55, 54.9, True),
-        ("on", 70, 55, 54.9, False),
-        (None, None, 60, 30, True),
+        ("off", 65, 80, 30, 30, True),
+        ("on", 40, 55, 30, 54.9, True),
+        ("on", 70, 55, 30, 54.9, False),
+        (None, None, 60, 30, 30, True),
+        ("off", None, 93.7, 25, 25, True),
     ],
 )
 def test_dimmer_turn_on_uses_configured_brightness(
     old_state_name: str | None,
     old_brightness: float | None,
     new_brightness: float,
+    turn_on_brightness: float,
     expected_pct: float,
     only_brighten: bool,
 ) -> None:
     """Off-to-on uses its configured level; on-state moves use reported level."""
-    config = _config("light.a", turn_on_brightness=30)
+    config = _config("light.a", turn_on_brightness=turn_on_brightness)
     context = Context()
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
