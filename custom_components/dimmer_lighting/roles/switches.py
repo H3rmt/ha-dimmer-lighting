@@ -60,34 +60,34 @@ async def async_handle_switch_change(
     if zone.is_internal_context(context):
         return
 
-    async with zone.lock:
-        if zone.is_internal_context(context):
-            return
+    if zone.is_internal_context(context):
+        return
 
-        zone.cancel_pending_off()
-        config = zone.switch_by_entity[entity_id]
-        zone_on = new_state.state == "on"
-        pct = config.turn_on_brightness if zone_on else 0.0
+    config = zone.switch_by_entity[entity_id]
+    zone_on = new_state.state == "on"
+    pct = config.turn_on_brightness if zone_on else 0.0
 
-        if zone.debug_enabled:
-            DEBUG_LOGGER.info(
-                "Zone %s switch input: entity=%s state=%s level=%s%%",
-                zone.zone_name,
-                entity_id,
-                new_state.state,
-                pct,
-            )
+    if zone.debug_enabled:
+        DEBUG_LOGGER.info(
+            "Zone %s switch input: entity=%s state=%s level=%s%%",
+            zone.zone_name,
+            entity_id,
+            new_state.state,
+            pct,
+        )
 
-        if zone_on:
-            await zone.async_apply_zone_level(
-                pct=pct,
-                only_brighten=True,
-                context=context,
-                force_switch_on_entity_id=entity_id,
-            )
-        else:
-            await zone.async_apply_zone_level(
-                pct=pct,
-                only_brighten=zone_on,
-                context=context,
-            )
+    if zone_on:
+        await zone.async_apply_zone_level(
+            pct=pct,
+            only_brighten=True,
+            context=context,
+            force_switch_on_entity_id=entity_id,
+            source_entity_id=entity_id,
+        )
+    else:
+        await zone.async_apply_zone_level(
+            pct=pct,
+            only_brighten=False,
+            context=context,
+            source_entity_id=entity_id,
+        )

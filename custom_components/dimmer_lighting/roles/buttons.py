@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from homeassistant.core import Context
@@ -15,14 +14,6 @@ if TYPE_CHECKING:
     from ..zone.controller import ZoneController
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class HoldOffMode(StrEnum):
-    """How a hold ends the zone after its acknowledgement pulse."""
-
-    FADE = "fade"
-    DELAYED = "delayed"
-    IMMEDIATE = "immediate"
 
 
 def should_turn_zone_off(
@@ -49,69 +40,51 @@ async def async_handle_button_event(
     context: Context,
 ) -> None:
     """Choose and apply the configured action for a button event."""
-    async with zone.lock:
-        zone.cancel_pending_off()
-        if not zone.dimmer_configs and not zone.switch_configs:
-            _LOGGER.warning(
-                "Zone %s received %s from %s but has no configured dimmers or switches",
-                zone.zone_name,
-                event_type,
-                button_entity,
-            )
-            return
-
-        if event_type == button.hold_event_type:
-            await _async_handle_hold(zone, button, context)
-            return
-
-        if event_type == button.click_event_type:
-            target_pct = button.click_brightness
-        else:
-            target_pct = button.double_click_brightness
-
-        active = zone.active_zone_brightness()
-        turn_off = should_turn_zone_off(active, target_pct)
-
-        if zone.debug_enabled:
-            DEBUG_LOGGER.info(
-                "Zone %s button decision: button=%s target=%s%% active=%s "
-                "margin=%d%% action=%s",
-                zone.zone_name,
-                button_entity,
-                target_pct,
-                BRIGHTNESS_TOLERANCE_PCT,
-                active,
-                "turn_off" if turn_off else "set_brightness",
-            )
-
-        await zone.async_apply_zone_level(
-            pct=0.0 if turn_off else target_pct,
-            only_brighten=not turn_off,
-            context=context,
+    if zone.is_internal_context(context):
+        return
+    if not zone.dimmer_configs and not zone.switch_configs:
+        _LOGGER.warning(
+            "Zone %s received %s from %s but has no configured dimmers or switches",
+            zone.zone_name,
+            event_type,
+            button_entity,
         )
+        return
+
+    if event_type == button.hold_event_type:
+        await _async_handle_hold(zone, context)
+        return
+
+    if event_type == button.click_event_type:
+        target_pct = button.click_brightness
+    else:
+        target_pct = button.double_click_brightness
+
+    active = zone.active_zone_brightness()
+    turn_off = should_turn_zone_off(active, target_pct)
+
+    if zone.debug_enabled:
+        DEBUG_LOGGER.info(
+            "Zone %s button decision: button=%s target=%s%% active=%s "
+            "margin=%d%% action=%s",
+            zone.zone_name,
+            button_entity,
+            target_pct,
+            active,
+            BRIGHTNESS_TOLERANCE_PCT,
+            "turn_off" if turn_off else "set_brightness",
+        )
+
+    await zone.async_apply_zone_level(
+        pct=0.0 if turn_off else target_pct,
+        only_brighten=not turn_off,
+        context=context,
+    )
 
 
 async def _async_handle_hold(
     zone: ZoneController,
-    button: ButtonConfig,
     context: Context,
 ) -> None:
-    """Acknowledge the hold, then wait-to-off or fade off."""
-
-    active = zone.active_zone_brightness()
-    # dim by 7 degres to indicate the hold was registered
-    await zone.async_apply_zone_level(
-        pct=max(3.0, active - button.hold_dim_amount),
-        only_brighten=False,
-        context=context,
-    )
-
-    if button.fade_out_on_hold:
-        await zone.async_apply_zone_level(
-            pct=0.0,
-            only_brighten=False,
-            context=context,
-            transition=button.hold_off_delay_seconds,
-        )
-    else:
-        zone.schedule_delayed_off(button.hold_off_delay_seconds, context)
+    """Acknowledge the hold, then fade the zone off in software."""
+    await zone.async_fade_off(context)

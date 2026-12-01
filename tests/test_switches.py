@@ -68,7 +68,6 @@ def test_switch_transition_applies_zone_level(
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
-        cancel_pending_off=Mock(),
         switch_by_entity={config.entity_id: config},
         zone_name="Test",
         debug_enabled=False,
@@ -90,6 +89,7 @@ def test_switch_transition_applies_zone_level(
         "pct": expected_pct,
         "only_brighten": only_brighten,
         "context": context,
+        "source_entity_id": config.entity_id,
     }
     if new_state == "on":
         call_kwargs["force_switch_on_entity_id"] = config.entity_id
@@ -103,7 +103,6 @@ def test_switch_attribute_change_does_not_reapply_level() -> None:
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
-        cancel_pending_off=Mock(),
         switch_by_entity={config.entity_id: config},
         zone_name="Test",
         debug_enabled=False,
@@ -115,7 +114,6 @@ def test_switch_attribute_change_does_not_reapply_level() -> None:
         async_handle_switch_change(zone, config.entity_id, on_state, on_state, context)
     )
 
-    zone.cancel_pending_off.assert_not_called()
     zone.async_apply_zone_level.assert_not_awaited()
 
 
@@ -126,7 +124,6 @@ def test_light_entity_switch_forces_its_configured_activation_brightness() -> No
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
-        cancel_pending_off=Mock(),
         switch_by_entity={config.entity_id: config},
         zone_name="Test",
         debug_enabled=False,
@@ -148,4 +145,5 @@ def test_light_entity_switch_forces_its_configured_activation_brightness() -> No
         only_brighten=True,
         context=context,
         force_switch_on_entity_id=config.entity_id,
+        source_entity_id=config.entity_id,
     )

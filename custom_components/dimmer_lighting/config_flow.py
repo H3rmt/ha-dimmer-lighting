@@ -19,7 +19,11 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_DEBUG,
     CONF_DIMMER_OFF_DELAY_SECONDS,
+    CONF_FADE_OFF_SECONDS,
+    CONF_HOLD_DIM_AMOUNT,
     DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+    DEFAULT_FADE_OFF_SECONDS,
+    DEFAULT_HOLD_DIM_AMOUNT,
     DOMAIN,
 )
 from .subentries import SUPPORTED_SUBENTRY_FLOWS
@@ -37,6 +41,30 @@ OPTIONS_SCHEMA = probatio.Schema(
                 max=60,
                 step=1,
                 unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+        probatio.Required(
+            CONF_FADE_OFF_SECONDS,
+            default=DEFAULT_FADE_OFF_SECONDS,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=120,
+                step=1,
+                unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+        probatio.Required(
+            CONF_HOLD_DIM_AMOUNT,
+            default=DEFAULT_HOLD_DIM_AMOUNT,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=100,
+                step=1,
+                unit_of_measurement="%",
                 mode=selector.NumberSelectorMode.SLIDER,
             )
         ),
@@ -93,7 +121,7 @@ class ZoneOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Configure debugging and the dimmer off delay for this zone."""
+        """Configure debugging, the fade-off duration, and the dimmer off delay."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
@@ -106,6 +134,12 @@ class ZoneOptionsFlow(OptionsFlow):
                     CONF_DIMMER_OFF_DELAY_SECONDS: self.config_entry.options.get(
                         CONF_DIMMER_OFF_DELAY_SECONDS,
                         DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+                    ),
+                    CONF_FADE_OFF_SECONDS: self.config_entry.options.get(
+                        CONF_FADE_OFF_SECONDS, DEFAULT_FADE_OFF_SECONDS
+                    ),
+                    CONF_HOLD_DIM_AMOUNT: self.config_entry.options.get(
+                        CONF_HOLD_DIM_AMOUNT, DEFAULT_HOLD_DIM_AMOUNT
                     ),
                 },
             ),

@@ -1,9 +1,13 @@
 """Button event recognition and toggle decisions."""
 
 import pytest
+from unittest.mock import AsyncMock
+import asyncio
+from types import SimpleNamespace
 
 from custom_components.dimmer_lighting.config import ButtonConfig
 from custom_components.dimmer_lighting.roles.buttons import (
+    _async_handle_hold,
     is_recognized_event,
     should_turn_zone_off,
 )
@@ -53,3 +57,13 @@ def test_default_event_names_are_recognized() -> None:
         is_recognized_event(button, event)
         for event in ("click", "double_click", "hold")
     )
+
+
+def test_hold_starts_the_fade_off_sequence() -> None:
+    """A hold delegates to the zone's dip-and-fade sequence."""
+    context = object()
+    zone = SimpleNamespace(async_fade_off=AsyncMock())
+
+    asyncio.run(_async_handle_hold(zone, context))
+
+    zone.async_fade_off.assert_awaited_once_with(context)
