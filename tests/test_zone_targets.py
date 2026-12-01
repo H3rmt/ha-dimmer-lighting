@@ -87,7 +87,7 @@ def test_normal_zone_level_change_is_immediate(make_zone_controller) -> None:
 
 
 def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None:
-    """A longer fade issues at most one service frame per second."""
+    """A fade starts immediately and issues at most one frame per second."""
 
     async def exercise() -> None:
         controller = _controller(make_zone_controller)
@@ -99,11 +99,11 @@ def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None
             context=context,
             transition=10,
         )
-        await asyncio.sleep(0.2)
-        controller._async_apply_zone_level_once.assert_not_awaited()
-
-        await asyncio.sleep(1.0)
+        await asyncio.sleep(0.05)
         controller._async_apply_zone_level_once.assert_awaited_once()
         assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 10
+
+        await asyncio.sleep(0.6)
+        controller._async_apply_zone_level_once.assert_awaited_once()
 
     asyncio.run(exercise())

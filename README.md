@@ -64,8 +64,6 @@ and any new input cancels a running fade.
     sequence.
   - `listeners.py` subscribes to entity changes and routes dimmer, switch, and
     button events to their role handlers.
-  - `hold_feedback.py` sequences the hold acknowledgement pulse on top of the
-    service adapter.
 - `roles/` contains one decision module per configured entry. They interpret
   inputs and produce plans, and never send commands themselves:
   - `dimmers.py` interprets dimmer changes and plans dimmer synchronization.
@@ -75,8 +73,7 @@ and any new input cancels a running fade.
     modes) and the button event handler.
   - `lights.py` contains the pure per-light action policy and command
     planning, with `curves.py` holding the pure curve calculations.
-- `commands.py` is the only module that calls Home Assistant services (lights
-  and hold-feedback scenes).
+- `commands.py` is the only module that calls Home Assistant services (lights).
 - `const.py` and `utils.py` hold shared constants and state helpers.
 - `__init__.py` owns config-entry setup, runtime data, and reload-on-change.
 

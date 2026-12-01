@@ -130,13 +130,29 @@ class ZoneController:
     def register_number_entity(self, entity: NumberEntity) -> None:
         """Register the exposed zone-level entity for applied-level updates."""
         self._number_entity = entity
-        entity._attr_native_value = round(self.applied_pct, 1)
+        entity._attr_native_value = round(self.applied_pct)
         entity.async_write_ha_state()
+
+    def restore_applied_level(self, pct: float) -> None:
+        """Seed the zone level from the number entity's restored value.
+
+        Restored data is only a fallback for a restart that happened before
+        device states were available: any readable dimmer or switch state
+        wins, and an already-active zone is never overwritten.
+        """
+        if self._target_revision != 0:
+            return
+        for config in self.dimmer_configs + self.switch_configs:
+            state = self.hass.states.get(config.entity_id)
+            if state is not None and state.state not in {"unknown", "unavailable"}:
+                return
+        self.target_pct = pct
+        self.applied_pct = pct
 
     def _publish_applied_level(self) -> None:
         """Update the number entity after an immediate change or fade step."""
         if self._number_entity is not None:
-            self._number_entity._attr_native_value = round(self.applied_pct, 1)
+            self._number_entity._attr_native_value = round(self.applied_pct)
             self._number_entity.async_write_ha_state()
 
     def note_external_activity(self, context: Context) -> None:
@@ -252,30 +268,17 @@ class ZoneController:
                 ]
 
             completed = True
+            interval = duration / max(1, len(levels) - 1)
             for index, level in enumerate(levels):
                 if revision != self._target_revision:
                     completed = False
                     break
 
-                if abs(delta) >= 0.05:
-                    interval = duration / len(levels)
-                    try:
-                        await asyncio.wait_for(self._target_changed.wait(), interval)
-                    except TimeoutError:
-                        pass
-                    else:
-                        completed = False
-                        break
-
-                if revision != self._target_revision:
-                    completed = False
-                    break
-
+                final_step = index == len(levels) - 1
                 async with self.lock:
                     if revision != self._target_revision:
                         completed = False
                         break
-                    final_step = index == len(levels) - 1
                     await self._async_apply_zone_level_once(
                         pct=level,
                         only_brighten=False,
@@ -286,6 +289,21 @@ class ZoneController:
                     )
                     self.applied_pct = level
                     self._publish_applied_level()
+
+                if final_step:
+                    break
+
+                if revision != self._target_revision:
+                    completed = False
+                    break
+
+                try:
+                    await asyncio.wait_for(self._target_changed.wait(), interval)
+                except TimeoutError:
+                    pass
+                else:
+                    completed = False
+                    break
 
             if completed and revision == self._target_revision and target_pct == 0:
                 self.schedule_delayed_dimmer_off(context, revision=revision)
@@ -344,7 +362,7 @@ class ZoneController:
         dimmer_pct: float,
         only_brighten: bool,
         context: Context,
-    ):
+    ) -> list[Awaitable]:
         """Send the planned light commands concurrently."""
         calls: list[Awaitable] = []
         for entry in plan:

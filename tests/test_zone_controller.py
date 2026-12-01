@@ -129,6 +129,53 @@ def test_fade_off_dips_then_fades_to_zero(make_zone_controller) -> None:
     assert second.kwargs["transition"] == 30
 
 
+def test_restore_seeds_level_when_no_state_is_readable(make_zone_controller) -> None:
+    """A restored value seeds the zone after a restart without device states."""
+    controller = make_zone_controller(
+        dimmer_configs=[SimpleNamespace(entity_id="light.dimmer")]
+    )
+    controller.hass = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: (
+                State(entity_id, "unavailable") if entity_id == "light.dimmer" else None
+            )
+        )
+    )
+
+    controller.restore_applied_level(42)
+
+    assert controller.target_pct == 42
+    assert controller.applied_pct == 42
+
+
+def test_restore_ignored_when_a_state_is_readable(make_zone_controller) -> None:
+    """Readable dimmer states win over the restored value."""
+    controller = make_zone_controller(
+        dimmer_configs=[SimpleNamespace(entity_id="light.dimmer")]
+    )
+    controller.hass = SimpleNamespace(
+        states=SimpleNamespace(
+            get=lambda entity_id: (
+                State(entity_id, "off") if entity_id == "light.dimmer" else None
+            )
+        )
+    )
+
+    controller.restore_applied_level(42)
+
+    assert controller.target_pct == 0
+    assert controller.applied_pct == 0
+
+
+def test_restore_ignored_once_the_zone_is_active(make_zone_controller) -> None:
+    """An already-requested target is never overwritten by restored data."""
+    controller = make_zone_controller(_target_revision=1, target_pct=7, applied_pct=7)
+
+    controller.restore_applied_level(42)
+
+    assert controller.target_pct == 7
+
+
 @pytest.mark.parametrize(
     ("pct", "current_state", "entity_id", "force_entity", "service"),
     [
