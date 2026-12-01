@@ -41,9 +41,12 @@ def async_setup_listeners(
             new_state: State | None = event.data["new_state"]
             if controller.debug_enabled:
                 DEBUG_LOGGER.info(
-                    "Zone %s dimmer event: entity=%s old=%s (%s%%) new=%s (%s%%)",
+                    "Zone %s dimmer event: entity=%s context=%s internal=%s "
+                    "old=%s (%s%%) new=%s (%s%%)",
                     controller.zone_name,
                     event.data["entity_id"],
+                    event.context.id,
+                    controller.is_internal_context(event.context),
                     old_state.state if old_state is not None else None,
                     brightness_percent(old_state),
                     new_state.state if new_state is not None else None,

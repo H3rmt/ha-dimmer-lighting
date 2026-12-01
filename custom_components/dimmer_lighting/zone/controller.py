@@ -359,16 +359,16 @@ class ZoneController:
             force_on_entity_id=force_switch_on_entity_id,
         )
 
-        self.mark_internal_context(context)
+        service_context = self._new_internal_context(context)
         calls: list[Awaitable] = self._execute_light_plan(
             light_plan,
             dimmer_pct=pct,
             only_brighten=only_brighten,
-            context=context,
+            context=service_context,
         )
         if sync_dimmers:
-            calls += self._execute_dimmer_plan(dimmer_plan, context=context)
-        calls += self._execute_switch_plan(switch_plan, context=context)
+            calls += self._execute_dimmer_plan(dimmer_plan, context=service_context)
+        calls += self._execute_switch_plan(switch_plan, context=service_context)
         await asyncio.gather(*calls)
 
     def _execute_light_plan(
@@ -496,12 +496,12 @@ class ZoneController:
             ]
             if not dimmers_to_turn_off:
                 return
-            self.mark_internal_context(context)
+            service_context = self._new_internal_context(context)
             await async_turn_off_entities(
                 self.hass,
                 dimmers_to_turn_off,
                 zone_name=self.zone_name,
-                context=context,
+                context=service_context,
             )
 
     def cancel_pending_dimmer_off(self) -> None:
@@ -535,6 +535,12 @@ class ZoneController:
             self._internal_context_ids.discard(self._internal_contexts.popleft())
         self._internal_contexts.append(context.id)
         self._internal_context_ids.add(context.id)
+
+    def _new_internal_context(self, parent_context: Context) -> Context:
+        """Create a service context without marking its triggering input internal."""
+        context = Context(user_id=parent_context.user_id, parent_id=parent_context.id)
+        self.mark_internal_context(context)
+        return context
 
     def is_internal_context(self, context: Context) -> bool:
         """Return whether a state event came from one of this zone's own calls."""

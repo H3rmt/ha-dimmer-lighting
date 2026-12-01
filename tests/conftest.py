@@ -1,6 +1,7 @@
 """Shared fixtures for zone controller test shells."""
 
 import asyncio
+from collections import deque
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -30,6 +31,8 @@ def make_zone_controller():
         controller.switch_configs = []
         controller.switch_entities = []
         controller._pending_dimmer_off_task = None
+        controller._internal_contexts = deque()
+        controller._internal_context_ids = set()
         controller._target_revision = 0
         controller._pending_target = None
         controller._target_changed = asyncio.Event()

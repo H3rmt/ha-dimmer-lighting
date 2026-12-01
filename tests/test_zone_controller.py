@@ -94,13 +94,31 @@ def test_delayed_shutoff_only_targets_dimmers_still_on(make_zone_controller) -> 
     ) as turn_off:
         asyncio.run(controller._async_delayed_dimmer_off(0, context))
 
+    service_context = turn_off.await_args.kwargs["context"]
     turn_off.assert_awaited_once_with(
         controller.hass,
         ["light.on"],
         zone_name="Test",
-        context=context,
+        context=service_context,
     )
-    controller.mark_internal_context.assert_called_once_with(context)
+    assert service_context.id != context.id
+    assert service_context.parent_id == context.id
+    controller.mark_internal_context.assert_called_once_with(service_context)
+
+
+def test_internal_command_context_is_a_child_of_external_input(
+    make_zone_controller,
+) -> None:
+    """Internal commands retain event ancestry without consuming its context."""
+    controller = make_zone_controller()
+    parent_context = Context()
+
+    service_context = controller._new_internal_context(parent_context)
+
+    assert service_context.id != parent_context.id
+    assert service_context.parent_id == parent_context.id
+    assert controller.is_internal_context(service_context)
+    assert not controller.is_internal_context(parent_context)
 
 
 def test_active_zone_brightness_returns_zone_target(make_zone_controller) -> None:
@@ -260,17 +278,22 @@ def test_zone_level_syncs_switch_on_and_off(
         asyncio.run(controller.async_apply_zone_level(**apply_kwargs))
 
     if service == "async_turn_on_entities":
+        service_context = service_call.await_args.kwargs["context"]
         service_call.assert_awaited_once_with(
             controller.hass,
             [entity_id],
             35,
             zone_name="Test",
-            context=context,
+            context=service_context,
         )
     else:
+        service_context = service_call.await_args.kwargs["context"]
         service_call.assert_awaited_once_with(
             controller.hass,
             [entity_id],
             zone_name="Test",
-            context=context,
+            context=service_context,
         )
+    assert service_context.id != context.id
+    assert service_context.parent_id == context.id
+    controller.mark_internal_context.assert_called_once_with(service_context)
