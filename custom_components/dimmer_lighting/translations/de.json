@@ -30,7 +30,7 @@
         "data_description": {
           "debug": "Protokolliert Zustandsänderungen der Dimmer und Tasterereignisse für diese Zone im Home-Assistant-Protokoll.",
           "dimmer_off_delay_seconds": "Warte diese Anzahl Sekunden, bevor Dimmer nach einer 0-%- oder Ausschaltanforderung ausgeschaltet werden. Bei 0 bleiben die Dimmer dauerhaft auf 0 % eingeschaltet.",
-          "fade_off_seconds": "Blendet die Zone nach der Absenkung zur Bestätigung über diese Zeitdauer kontinuierlich aus. Nur das Gedrückthalten und die Taste „Ausblenden“ überblenden; jede andere Helligkeitsänderung erfolgt sofort, und neue Aktivität bricht eine laufende Überblendung ab.",
+          "fade_off_seconds": "Blendet die Zone nach der Absenkung zur Bestätigung über diese Zeitdauer aus. Die Überblendung beginnt sanft und beschleunigt bis zum Ausschalten. Nur das Gedrückthalten und die Taste „Ausblenden“ überblenden; jede andere Helligkeitsänderung erfolgt sofort, und neue Aktivität bricht eine laufende Überblendung ab.",
           "hold_dim_amount": "Senkt die Zone kurz um diesen Prozentwert ab, um das Gedrückthalten zu bestätigen."
         }
       }

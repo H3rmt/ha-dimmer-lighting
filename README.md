@@ -44,10 +44,11 @@ Each zone also exposes a **Brightness** number entity. It accepts a 0–100% tar
 from dashboards and automations and reports the currently applied zone level
 during a software fade. A hold on a configured button and the **Fade off** button
 both start the same sequence: a short configurable dip confirms the request,
-then the zone fades continuously to 0% over the **Fade-off duration** (default
-`30` seconds). Only the hold and this button fade; every other brightness
-change — clicks, switches, dimmer moves, and the number entity — is instant,
-and any new input cancels a running fade.
+then the zone fades to 0% over the **Fade-off duration** (default `30` seconds).
+The fade uses a quadratic ease-in curve: brightness changes slowly at first and
+accelerates toward off. Only the hold and this button fade; every other
+brightness change — clicks, switches, dimmer moves, and the number entity — is
+instant, and any new input cancels a running fade.
 
 ## Architecture
 

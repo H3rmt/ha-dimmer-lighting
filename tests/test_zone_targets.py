@@ -2,8 +2,9 @@
 
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
 from homeassistant.core import Context
 
 from custom_components.dimmer_lighting.zone.controller import ZoneController
@@ -133,12 +134,49 @@ def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None
         )
         await asyncio.sleep(0.05)
         controller._async_apply_zone_level_once.assert_awaited_once()
-        assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 10
+        frame_pct = controller._async_apply_zone_level_once.await_args.kwargs["pct"]
+        assert frame_pct == pytest.approx(1)
 
         await asyncio.sleep(0.6)
         controller._async_apply_zone_level_once.assert_awaited_once()
 
     asyncio.run(exercise())
+
+
+def test_fade_off_accelerates_with_a_quadratic_curve(make_zone_controller) -> None:
+    """Equal time intervals remove less brightness early and more near the end."""
+
+    async def exercise() -> list[float]:
+        controller = _controller(make_zone_controller)
+        controller.applied_pct = 100
+        levels: list[float] = []
+        frames_applied = asyncio.Event()
+
+        async def record_frame(**kwargs) -> None:
+            levels.append(kwargs["pct"])
+            if len(levels) == 10:
+                frames_applied.set()
+
+        async def skip_frame_delay(awaitable, timeout: float) -> None:
+            awaitable.close()
+            raise TimeoutError
+
+        controller._async_apply_zone_level_once.side_effect = record_frame
+        with patch.object(asyncio, "wait_for", skip_frame_delay):
+            await controller.async_apply_zone_level(
+                pct=0,
+                only_brighten=False,
+                context=Context(),
+                transition=10,
+            )
+            await frames_applied.wait()
+            controller.shutdown()
+
+        return levels
+
+    assert asyncio.run(exercise()) == pytest.approx(
+        [99, 96, 91, 84, 75, 64, 51, 36, 19, 0]
+    )
 
 
 def test_shortest_fade_still_spans_its_duration(make_zone_controller) -> None:

@@ -267,7 +267,8 @@ class ZoneController:
             else:
                 steps = max(1, math.ceil(request.duration / _TRANSITION_STEP_SECONDS))
                 levels = [
-                    start_pct + delta * step / steps for step in range(1, steps + 1)
+                    start_pct + delta * (step / steps) ** 2
+                    for step in range(1, steps + 1)
                 ]
                 # A fade shorter than one step has no intermediate frame; defer
                 # its endpoint so it still spans the requested duration.

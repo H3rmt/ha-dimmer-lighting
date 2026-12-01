@@ -30,7 +30,7 @@
         "data_description": {
           "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log.",
           "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%.",
-          "fade_off_seconds": "After the acknowledgement dip, fade the zone continuously to off over this many seconds. Only the hold and the Fade off button fade; every other brightness change is immediate, and any new activity cancels a running fade.",
+          "fade_off_seconds": "After the acknowledgement dip, fade the zone to off over this many seconds. The fade starts gently and accelerates toward off. Only the hold and the Fade off button fade; every other brightness change is immediate, and any new activity cancels a running fade.",
           "hold_dim_amount": "Briefly dim the zone by this many percentage points to acknowledge a hold."
         }
       }
