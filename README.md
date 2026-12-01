@@ -41,6 +41,8 @@ after its configured delay; new activity cancels that request. The global
 **Software transition duration** option defaults to `0` (immediate changes).
 When enabled, the integration fades the zone in software and reapplies each
 intermediate zone level through every light's configured mapping.
+Hold acknowledgement dip, delayed-off timing, and transition duration are
+configured once in the zone settings and apply consistently to every button.
 
 ## Code layout
 

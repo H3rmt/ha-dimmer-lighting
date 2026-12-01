@@ -62,9 +62,6 @@ def test_button_config_applies_runtime_defaults() -> None:
     assert config.hold_event_type == "hold"
     assert config.click_brightness == 30
     assert config.double_click_brightness == 80
-    assert config.hold_dim_amount == 15
-    assert config.hold_off_delay_seconds == 30
-    assert config.fade_out_on_hold is False
 
 
 def test_button_config_parses_provided_values() -> None:
@@ -76,14 +73,8 @@ def test_button_config_parses_provided_values() -> None:
             "click_event_type": "1_single",
             "click_brightness": 40,
             "double_click_brightness": 90,
-            "hold_dim_amount": 10,
-            "hold_off_delay_seconds": 60,
-            "fade_out_on_hold": True,
         }
     )
     assert config.click_event_type == "1_single"
     assert config.click_brightness == 40
     assert config.double_click_brightness == 90
-    assert config.hold_dim_amount == 10
-    assert config.hold_off_delay_seconds == 60
-    assert config.fade_out_on_hold is True

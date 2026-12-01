@@ -20,9 +20,11 @@ from .const import (
     CONF_DEBUG,
     CONF_DELAYED_OFF_SECONDS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
+    CONF_HOLD_DIM_AMOUNT,
     CONF_TRANSITION_DURATION_SECONDS,
     DEFAULT_DELAYED_OFF_SECONDS,
     DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+    DEFAULT_HOLD_DIM_AMOUNT,
     DEFAULT_TRANSITION_DURATION_SECONDS,
     DOMAIN,
 )
@@ -65,6 +67,18 @@ OPTIONS_SCHEMA = probatio.Schema(
                 max=3600,
                 step=5,
                 unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+        probatio.Required(
+            CONF_HOLD_DIM_AMOUNT,
+            default=DEFAULT_HOLD_DIM_AMOUNT,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=100,
+                step=1,
+                unit_of_measurement="%",
                 mode=selector.NumberSelectorMode.SLIDER,
             )
         ),
@@ -141,6 +155,9 @@ class ZoneOptionsFlow(OptionsFlow):
                     ),
                     CONF_DELAYED_OFF_SECONDS: self.config_entry.options.get(
                         CONF_DELAYED_OFF_SECONDS, DEFAULT_DELAYED_OFF_SECONDS
+                    ),
+                    CONF_HOLD_DIM_AMOUNT: self.config_entry.options.get(
+                        CONF_HOLD_DIM_AMOUNT, DEFAULT_HOLD_DIM_AMOUNT
                     ),
                 },
             ),

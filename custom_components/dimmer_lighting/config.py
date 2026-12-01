@@ -13,9 +13,6 @@ from .const import (
     CONF_BUTTON_EVENT_TYPE_CLICK,
     CONF_BUTTON_EVENT_TYPE_DOUBLE,
     CONF_BUTTON_EVENT_TYPE_HOLD,
-    CONF_BUTTON_FADE_OUT_ON_HOLD,
-    CONF_BUTTON_HOLD_DIM_AMOUNT,
-    CONF_BUTTON_HOLD_OFF_DELAY_SECONDS,
     CONF_BUTTON_SINGLE_BRIGHTNESS,
     CONF_CURVE,
     CONF_DIMMER_TURN_ON_BRIGHTNESS,
@@ -28,9 +25,7 @@ from .const import (
     DEFAULT_CLICK_EVENT_TYPE,
     DEFAULT_DOUBLE_CLICK_BRIGHTNESS,
     DEFAULT_DOUBLE_CLICK_EVENT_TYPE,
-    DEFAULT_HOLD_DIM_AMOUNT,
     DEFAULT_HOLD_EVENT_TYPE,
-    DEFAULT_HOLD_OFF_DELAY_SECONDS,
     DEFAULT_TURN_ON_BRIGHTNESS,
     DEFAULT_SWITCH_TURN_ON_BRIGHTNESS,
 )
@@ -116,9 +111,6 @@ class ButtonConfig:
     hold_event_type: str
     click_brightness: float
     double_click_brightness: float
-    hold_dim_amount: float
-    hold_off_delay_seconds: float
-    fade_out_on_hold: bool
 
     @classmethod
     def from_subentry(cls, data: Mapping[str, Any]) -> ButtonConfig:
@@ -141,14 +133,4 @@ class ButtonConfig:
             double_click_brightness=float(
                 data.get(CONF_BUTTON_DOUBLE_BRIGHTNESS, DEFAULT_DOUBLE_CLICK_BRIGHTNESS)
             ),
-            hold_dim_amount=float(
-                data.get(CONF_BUTTON_HOLD_DIM_AMOUNT, DEFAULT_HOLD_DIM_AMOUNT)
-            ),
-            hold_off_delay_seconds=float(
-                data.get(
-                    CONF_BUTTON_HOLD_OFF_DELAY_SECONDS,
-                    DEFAULT_HOLD_OFF_DELAY_SECONDS,
-                )
-            ),
-            fade_out_on_hold=bool(data.get(CONF_BUTTON_FADE_OUT_ON_HOLD, False)),
         )

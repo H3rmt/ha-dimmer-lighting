@@ -61,7 +61,7 @@ async def async_handle_button_event(
         return
 
     if event_type == button.hold_event_type:
-        await _async_handle_hold(zone, button, context)
+        await _async_handle_hold(zone, context)
         return
 
     if event_type == button.click_event_type:
@@ -93,26 +93,17 @@ async def async_handle_button_event(
 
 async def _async_handle_hold(
     zone: ZoneController,
-    button: ButtonConfig,
     context: Context,
 ) -> None:
-    """Acknowledge the hold, then wait-to-off or fade off."""
+    """Acknowledge the hold, then schedule zone-wide delayed shutoff."""
 
     active = zone.active_zone_brightness()
-    # Keep the short acknowledgement as an immediate change; the subsequent
-    # hold-off request may then run as a software fade.
+    # Keep the short acknowledgement immediate; the zone's global transition
+    # setting applies when the delayed-off request eventually sets zero.
     await zone.async_apply_zone_level(
-        pct=max(3.0, active - button.hold_dim_amount),
+        pct=max(3.0, active - zone.hold_dim_amount),
         only_brighten=False,
         context=context,
         transition=0,
     )
-    if button.fade_out_on_hold:
-        await zone.async_apply_zone_level(
-            pct=0.0,
-            only_brighten=False,
-            context=context,
-            transition=button.hold_off_delay_seconds,
-        )
-    else:
-        zone.schedule_delayed_off(button.hold_off_delay_seconds, context)
+    zone.schedule_delayed_off(zone.delayed_off_seconds, context)

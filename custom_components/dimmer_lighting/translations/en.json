@@ -25,13 +25,15 @@
           "debug": "Enable debugging",
           "dimmer_off_delay_seconds": "Delay dimmer shutoff after reaching 0%",
           "transition_duration_seconds": "Software transition duration",
-          "delayed_off_seconds": "Delayed-off button delay"
+          "delayed_off_seconds": "Delayed-off delay",
+          "hold_dim_amount": "Hold acknowledgement dip"
         },
         "data_description": {
           "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log.",
           "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%.",
           "transition_duration_seconds": "Fade the whole zone to its new level over this many seconds. Set to 0 for immediate changes.",
-          "delayed_off_seconds": "How long the Delayed off button waits before turning the zone off. New activity cancels the pending off."
+          "delayed_off_seconds": "How long a hold or the Delayed off button waits before turning the zone off. New activity cancels the pending off.",
+          "hold_dim_amount": "Briefly dim the zone by this many percentage points to acknowledge a hold."
         }
       }
     }
@@ -189,10 +191,7 @@
             "double_click_event_type": "Double-click event type",
             "hold_event_type": "Hold event type",
             "click_brightness": "Click brightness",
-            "double_click_brightness": "Double-click brightness",
-            "hold_dim_amount": "Hold acknowledgement dip",
-            "hold_off_delay_seconds": "Hold-off delay / fade duration",
-            "fade_out_on_hold": "Fade down during hold-off delay"
+            "double_click_brightness": "Double-click brightness"
           },
           "data_description": {
             "entity_id": "Choose an event entity and make sure the event type names match its event_types attribute.",
@@ -200,10 +199,7 @@
             "double_click_event_type": "Event type emitted for a double click.",
             "hold_event_type": "Event type emitted when the button is held.",
             "click_brightness": "Brightness target for a click. Clicking again when the zone is at or above this target minus 1% turns it off.",
-            "double_click_brightness": "Brightness target for a double click. Double-clicking again when the zone is at or above this target minus 1% turns it off.",
-            "hold_dim_amount": "Briefly dim the current level by this many percentage points to acknowledge a hold, then continue with the configured hold-off behavior.",
-            "hold_off_delay_seconds": "Wait this long before an abrupt off, or use it as the fade duration when fade is enabled.",
-            "fade_out_on_hold": "Fade from the current dimmer level to 0% over the configured hold-off duration."
+            "double_click_brightness": "Brightness target for a double click. Double-clicking again when the zone is at or above this target minus 1% turns it off."
           }
         }
       },

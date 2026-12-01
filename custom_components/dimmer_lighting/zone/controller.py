@@ -25,10 +25,12 @@ from ..const import (
     CONF_DEBUG,
     CONF_DELAYED_OFF_SECONDS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
+    CONF_HOLD_DIM_AMOUNT,
     CONF_TRANSITION_DURATION_SECONDS,
     DEFAULT_DELAYED_OFF_SECONDS,
     DEBUG_LOGGER,
     DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+    DEFAULT_HOLD_DIM_AMOUNT,
     DEFAULT_TRANSITION_DURATION_SECONDS,
     SUBENTRY_BUTTON,
     SUBENTRY_DIMMER,
@@ -70,6 +72,9 @@ class ZoneController:
         )
         self.delayed_off_seconds = float(
             entry.options.get(CONF_DELAYED_OFF_SECONDS, DEFAULT_DELAYED_OFF_SECONDS)
+        )
+        self.hold_dim_amount = float(
+            entry.options.get(CONF_HOLD_DIM_AMOUNT, DEFAULT_HOLD_DIM_AMOUNT)
         )
 
         self.dimmer_configs: list[DimmerConfig] = [
