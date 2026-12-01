@@ -5,6 +5,7 @@ from __future__ import annotations
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import DimmerLightingConfigEntry
@@ -31,11 +32,11 @@ class DelayedOffButton(ButtonEntity):
         """Initialize the entity for one zone."""
         self._controller = controller
         self._attr_unique_id = f"{entry.entry_id}_delayed_off"
-        self._attr_device_info = {
-            "identifiers": {("dimmer_lighting", entry.entry_id)},
-            "name": entry.title,
-            "manufacturer": "Dimmer Lighting",
-        }
+        self._attr_device_info = DeviceInfo(
+            identifiers={("dimmer_lighting", entry.entry_id)},
+            name=entry.title,
+            manufacturer="Dimmer Lighting",
+        )
 
     async def async_press(self) -> None:
         """Schedule a cancellable off using the configured zone delay."""

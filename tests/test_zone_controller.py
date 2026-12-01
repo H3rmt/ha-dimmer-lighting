@@ -67,9 +67,7 @@ def test_zero_level_application_requests_delayed_shutoff() -> None:
         controller.async_apply_zone_level(pct=0, only_brighten=False, context=context)
     )
 
-    controller.schedule_delayed_dimmer_off.assert_called_once_with(
-        context, revision=1
-    )
+    controller.schedule_delayed_dimmer_off.assert_called_once_with(context, revision=1)
 
 
 def test_positive_delay_schedules_dimmer_shutoff() -> None:

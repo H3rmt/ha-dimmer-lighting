@@ -76,10 +76,18 @@ async def async_handle_switch_change(
             pct,
         )
 
-    await zone.async_apply_zone_level(
-        pct=pct,
-        only_brighten=zone_on,
-        context=context,
-        force_switch_on_entity_id=entity_id if zone_on else None,
-        source_entity_id=entity_id,
-    )
+    if zone_on:
+        await zone.async_apply_zone_level(
+            pct=pct,
+            only_brighten=True,
+            context=context,
+            force_switch_on_entity_id=entity_id,
+            source_entity_id=entity_id,
+        )
+    else:
+        await zone.async_apply_zone_level(
+            pct=pct,
+            only_brighten=False,
+            context=context,
+            source_entity_id=entity_id,
+        )

@@ -107,9 +107,9 @@ class ZoneController:
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
         self._target_revision = 0
         self._activity_revision = 0
-        self._pending_target: tuple[
-            int, float, Context, str | None, str | None, float
-        ] | None = None
+        self._pending_target: (
+            tuple[int, float, Context, str | None, str | None, float] | None
+        ) = None
         self._target_changed = asyncio.Event()
         self._target_worker: asyncio.Task[None] | None = None
         self._number_entity: NumberEntity | None = None
@@ -133,11 +133,13 @@ class ZoneController:
     def register_number_entity(self, entity: NumberEntity) -> None:
         """Register the exposed zone-level entity for applied-level updates."""
         self._number_entity = entity
+        entity._attr_native_value = round(self.applied_pct, 1)
         entity.async_write_ha_state()
 
     def _publish_applied_level(self) -> None:
         """Update the number entity after an immediate change or fade step."""
         if self._number_entity is not None:
+            self._number_entity._attr_native_value = round(self.applied_pct, 1)
             self._number_entity.async_write_ha_state()
 
     def note_external_activity(self, context: Context) -> None:
@@ -172,8 +174,10 @@ class ZoneController:
         self.target_pct = pct
         self.cancel_pending_off()
 
-        duration = self.transition_duration_seconds if transition is None else max(
-            0, transition
+        duration = (
+            self.transition_duration_seconds
+            if transition is None
+            else max(0, transition)
         )
         if duration <= 0:
             self._pending_target = None
