@@ -9,6 +9,13 @@ config subentries describe that zone's dimmers, lights, buttons, and switches.
 The integration is being developed against Home Assistant 2026.11. It uses the
 Home Assistant config-entry UI, so there is no YAML configuration or build step.
 
+## Stability
+
+This integration changes quickly and does not follow a deprecation policy.
+Configuration options may be renamed, moved, or removed between versions
+without a migration path; existing settings can be silently ignored after an
+update, so re-check the zone options after upgrading.
+
 ## Install for development
 
 Copy `custom_components/dimmer_lighting` into the Home Assistant configuration
@@ -20,8 +27,7 @@ After creating a zone, add subitems to it:
 - **Dimmer** — one light entity whose brightness controls the zone.
 - **Light** — one light entity (or a light-group entity) with its own dimmer
   range, curve, and output-brightness limits.
-- **Button** — one event entity with event-type, brightness, hold, and optional
-  fade-down settings.
+- **Button** — one event entity with event-type and brightness settings.
 - **Switch** — one light entity used as a simple on/off control that turns the
   zone on at a configured brightness. It mirrors the zone's on/off state and
   turns off immediately when the zone reaches 0%.
@@ -36,13 +42,12 @@ setting it to `0` leaves dimmers on at 0% indefinitely.
 
 Each zone also exposes a **Brightness** number entity. It accepts a 0–100% target
 from dashboards and automations and reports the currently applied zone level
-during a software fade. The **Delayed off** button schedules the zone to turn off
-after its configured delay; new activity cancels that request. The global
-**Software transition duration** option defaults to `0` (immediate changes).
-When enabled, the integration fades the zone in software and reapplies each
-intermediate zone level through every light's configured mapping.
-Hold acknowledgement dip, delayed-off timing, and transition duration are
-configured once in the zone settings and apply consistently to every button.
+during a software fade. A hold on a configured button and the **Fade off** button
+both start the same sequence: a short configurable dip confirms the request,
+then the zone fades continuously to 0% over the **Fade-off duration** (default
+`30` seconds). Only the hold and this button fade; every other brightness
+change — clicks, switches, dimmer moves, and the number entity — is instant,
+and any new input cancels a running fade.
 
 ## Code layout
 
@@ -55,8 +60,8 @@ configured once in the zone settings and apply consistently to every button.
   - `controller.py` owns the zone's shared state and is the only module that
     triggers commands: it snapshots entity states, asks the role modules for
     plans, and sends light, dimmer, and switch commands under the zone lock. It
-    also handles internal-context filtering and the cancellable
-    delayed-off timer.
+    also handles internal-context filtering and the cancellable fade-off
+    sequence.
   - `listeners.py` subscribes to entity changes and routes dimmer, switch, and
     button events to their role handlers.
   - `hold_feedback.py` sequences the hold acknowledgement pulse on top of the
@@ -81,16 +86,17 @@ configured once in the zone settings and apply consistently to every button.
 - [x] Repeatable dimmer, light, button, and switch config subentries
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [x] Optional per-zone logging for dimmer changes and button events
-- [x] Per-zone brightness target and delayed-off button entities
-- [x] Cancellable software transitions with a zero-second default
+- [x] Per-zone brightness target and fade-off button entities
+- [x] Instant brightness changes; only the hold and fade-off button use a
+  cancellable software fade
 - [x] Switches activate the zone at their configured brightness and synchronize
   with the zone's on/off state
 - [x] Click and double-click set configured levels or toggle the zone off within
   a 1-percentage-point margin (and at higher levels); a zone-off target leaves
   dimmers on at 0%
-- [x] Hold briefly dips dimmers to acknowledge the event, restores their prior
-  states, then waits to turn off or uses Home Assistant's built-in fade
-  transition; moving a dimmer cancels the pending turn-off
+- [x] Hold briefly dips the zone to acknowledge the event, then fades it
+  continuously to off over the configured fade-off duration; any new input
+  cancels the fade
 - [x] Dimmer synchronization and light brightness mapping
 - [x] Configurable delay before dimmers switch off after a zero-level request
 - [x] Brightness increases only brighten mapped lights; decreases apply the mapped target

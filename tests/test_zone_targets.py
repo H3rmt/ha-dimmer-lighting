@@ -9,49 +9,36 @@ from homeassistant.core import Context
 from custom_components.dimmer_lighting.zone.controller import ZoneController
 
 
-def _controller() -> ZoneController:
-    """Create a minimal controller shell for target-worker tests."""
-    controller = object.__new__(ZoneController)
-    controller.hass = object()
-    controller.entry = SimpleNamespace(
-        async_create_background_task=lambda hass, coro, name: asyncio.create_task(coro)
+def _controller(make_zone_controller) -> ZoneController:
+    """Create a controller shell with a real target worker for fade tests."""
+    return make_zone_controller(
+        entry=SimpleNamespace(
+            async_create_background_task=lambda hass, coro, name: asyncio.create_task(
+                coro
+            )
+        ),
+        fade_off_seconds=0.01,
+        dimmer_off_delay_seconds=0,
+        dimmer_entities=[],
+        _async_apply_zone_level_once=AsyncMock(),
+        _publish_applied_level=Mock(),
     )
-    controller.zone_name = "Test"
-    controller.transition_duration_seconds = 0.01
-    controller.dimmer_off_delay_seconds = 0
-    controller.dimmer_entities = []
-    controller._pending_off_task = None
-    controller._pending_dimmer_off_task = None
-    controller._target_revision = 0
-    controller._activity_revision = 0
-    controller._pending_target = None
-    controller._target_changed = asyncio.Event()
-    controller._target_worker = None
-    controller._number_entity = None
-    controller.target_pct = 0
-    controller.applied_pct = 0
-    controller.lock = asyncio.Lock()
-    controller.cancel_pending_dimmer_off = Mock()
-    controller.cancel_pending_off = Mock()
-    controller._async_apply_zone_level_once = AsyncMock()
-    controller._publish_applied_level = Mock()
-    return controller
 
 
-def test_pending_targets_coalesce_to_the_latest_level() -> None:
+def test_pending_targets_coalesce_to_the_latest_level(make_zone_controller) -> None:
     """A burst arriving before worker execution applies only its last target."""
 
     async def exercise() -> None:
-        controller = _controller()
+        controller = _controller(make_zone_controller)
         context = Context()
         await controller.async_apply_zone_level(
-            pct=3, only_brighten=False, context=context
+            pct=3, only_brighten=False, context=context, transition=0.01
         )
         await controller.async_apply_zone_level(
-            pct=9, only_brighten=False, context=context
+            pct=9, only_brighten=False, context=context, transition=0.01
         )
         await controller.async_apply_zone_level(
-            pct=30, only_brighten=False, context=context
+            pct=30, only_brighten=False, context=context, transition=0.01
         )
         await asyncio.sleep(0.05)
 
@@ -62,20 +49,61 @@ def test_pending_targets_coalesce_to_the_latest_level() -> None:
     asyncio.run(exercise())
 
 
-def test_external_activity_invalidates_a_pending_fade() -> None:
+def test_external_activity_invalidates_a_pending_fade(make_zone_controller) -> None:
     """A newer input invalidates the pending fade target before it runs."""
 
     async def exercise() -> None:
-        controller = _controller()
+        controller = _controller(make_zone_controller)
         controller.is_internal_context = Mock(return_value=False)
         context = Context()
         await controller.async_apply_zone_level(
-            pct=80, only_brighten=False, context=context
+            pct=80, only_brighten=False, context=context, transition=0.01
         )
         controller.note_external_activity(Context())
         await asyncio.sleep(0)
 
         controller._async_apply_zone_level_once.assert_not_awaited()
         assert controller._pending_target is None
+
+    asyncio.run(exercise())
+
+
+def test_normal_zone_level_change_is_immediate(make_zone_controller) -> None:
+    """A normal request applies immediately without requesting a software fade."""
+
+    async def exercise() -> None:
+        controller = _controller(make_zone_controller)
+        context = Context()
+
+        await controller.async_apply_zone_level(
+            pct=80, only_brighten=False, context=context
+        )
+
+        controller._async_apply_zone_level_once.assert_awaited_once()
+        assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 80
+        assert controller._pending_target is None
+
+    asyncio.run(exercise())
+
+
+def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None:
+    """A longer fade issues at most one service frame per second."""
+
+    async def exercise() -> None:
+        controller = _controller(make_zone_controller)
+        context = Context()
+
+        await controller.async_apply_zone_level(
+            pct=100,
+            only_brighten=False,
+            context=context,
+            transition=10,
+        )
+        await asyncio.sleep(0.2)
+        controller._async_apply_zone_level_once.assert_not_awaited()
+
+        await asyncio.sleep(1.0)
+        controller._async_apply_zone_level_once.assert_awaited_once()
+        assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 10
 
     asyncio.run(exercise())

@@ -69,7 +69,6 @@ def test_external_dimmer_off_applies_zero_level() -> None:
     zone = SimpleNamespace(
         lock=asyncio.Lock(),
         is_internal_context=Mock(return_value=False),
-        cancel_pending_off=Mock(),
         dimmer_by_entity={"light.a": config},
         zone_name="Test",
         debug_enabled=False,

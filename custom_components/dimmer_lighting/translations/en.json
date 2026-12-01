@@ -20,19 +20,17 @@
     "step": {
       "init": {
         "title": "Zone settings",
-        "description": "Control diagnostic logging, software transitions, and off delays for this zone.",
+        "description": "Control diagnostic logging, the fade-off duration, and off delays for this zone.",
         "data": {
           "debug": "Enable debugging",
           "dimmer_off_delay_seconds": "Delay dimmer shutoff after reaching 0%",
-          "transition_duration_seconds": "Software transition duration",
-          "delayed_off_seconds": "Delayed-off delay",
+          "fade_off_seconds": "Fade-off duration",
           "hold_dim_amount": "Hold acknowledgement dip"
         },
         "data_description": {
           "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log.",
           "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%.",
-          "transition_duration_seconds": "Fade the whole zone to its new level over this many seconds. Set to 0 for immediate changes.",
-          "delayed_off_seconds": "How long a hold or the Delayed off button waits before turning the zone off. New activity cancels the pending off.",
+          "fade_off_seconds": "After the acknowledgement dip, fade the zone continuously to off over this many seconds. Only the hold and the Fade off button fade; every other brightness change is immediate, and any new activity cancels a running fade.",
           "hold_dim_amount": "Briefly dim the zone by this many percentage points to acknowledge a hold."
         }
       }
@@ -45,8 +43,8 @@
       }
     },
     "button": {
-      "delayed_off": {
-        "name": "Delayed off"
+      "fade_off": {
+        "name": "Fade off"
       }
     }
   },

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from homeassistant.core import Context
@@ -15,14 +14,6 @@ if TYPE_CHECKING:
     from ..zone.controller import ZoneController
 
 _LOGGER = logging.getLogger(__name__)
-
-
-class HoldOffMode(StrEnum):
-    """How a hold ends the zone after its acknowledgement pulse."""
-
-    FADE = "fade"
-    DELAYED = "delayed"
-    IMMEDIATE = "immediate"
 
 
 def should_turn_zone_off(
@@ -95,15 +86,5 @@ async def _async_handle_hold(
     zone: ZoneController,
     context: Context,
 ) -> None:
-    """Acknowledge the hold, then schedule zone-wide delayed shutoff."""
-
-    active = zone.active_zone_brightness()
-    # Keep the short acknowledgement immediate; the zone's global transition
-    # setting applies when the delayed-off request eventually sets zero.
-    await zone.async_apply_zone_level(
-        pct=max(3.0, active - zone.hold_dim_amount),
-        only_brighten=False,
-        context=context,
-        transition=0,
-    )
-    zone.schedule_delayed_off(zone.delayed_off_seconds, context)
+    """Acknowledge the hold, then fade the zone off in software."""
+    await zone.async_fade_off(context)

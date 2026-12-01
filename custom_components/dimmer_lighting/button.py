@@ -1,4 +1,4 @@
-"""Zone action buttons."""
+"""Zone fade-off button."""
 
 from __future__ import annotations
 
@@ -17,21 +17,21 @@ async def async_setup_entry(
     entry: DimmerLightingConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the zone delayed-off button."""
-    async_add_entities([DelayedOffButton(entry, entry.runtime_data)])
+    """Set up the zone fade-off button."""
+    async_add_entities([FadeOffButton(entry, entry.runtime_data)])
 
 
-class DelayedOffButton(ButtonEntity):
-    """Schedule this zone to turn off unless new activity arrives."""
+class FadeOffButton(ButtonEntity):
+    """Dip the zone to acknowledge the press, then fade it to off."""
 
     _attr_has_entity_name = True
-    _attr_name = "Delayed off"
-    _attr_translation_key = "delayed_off"
+    _attr_name = "Fade off"
+    _attr_translation_key = "fade_off"
 
     def __init__(self, entry: ConfigEntry, controller: ZoneController) -> None:
         """Initialize the entity for one zone."""
         self._controller = controller
-        self._attr_unique_id = f"{entry.entry_id}_delayed_off"
+        self._attr_unique_id = f"{entry.entry_id}_fade_off"
         self._attr_device_info = DeviceInfo(
             identifiers={("dimmer_lighting", entry.entry_id)},
             name=entry.title,
@@ -39,7 +39,5 @@ class DelayedOffButton(ButtonEntity):
         )
 
     async def async_press(self) -> None:
-        """Schedule a cancellable off using the configured zone delay."""
-        self._controller.schedule_delayed_off(
-            self._controller.delayed_off_seconds, Context()
-        )
+        """Start the dip-and-fade sequence using the configured duration."""
+        await self._controller.async_fade_off(Context())
