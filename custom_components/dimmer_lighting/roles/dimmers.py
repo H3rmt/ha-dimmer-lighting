@@ -95,7 +95,7 @@ async def async_handle_dimmer_change(
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s dimmer input: entity=%s level=%s%% increased=%s",
+            "Zone %s dimmer input: entity=%s zone_target_pct=%s only_brighten=%s",
             zone.zone_name,
             entity_id,
             dimmer_pct,

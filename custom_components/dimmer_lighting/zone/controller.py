@@ -362,7 +362,7 @@ class ZoneController:
         service_context = self._new_internal_context(context)
         calls: list[Awaitable] = self._execute_light_plan(
             light_plan,
-            dimmer_pct=pct,
+            zone_pct=pct,
             only_brighten=only_brighten,
             context=service_context,
         )
@@ -375,7 +375,7 @@ class ZoneController:
         self,
         plan: list[LightPlanEntry],
         *,
-        dimmer_pct: float,
+        zone_pct: float,
         only_brighten: bool,
         context: Context,
     ) -> list[Awaitable]:
@@ -384,11 +384,11 @@ class ZoneController:
         for entry in plan:
             if self.debug_enabled:
                 DEBUG_LOGGER.info(
-                    "Zone %s light mapping: entity=%s dimmer=%s%% target=%s%% "
-                    "increase_only=%s action=%s",
+                    "Zone %s light mapping: entity=%s zone_target_pct=%s "
+                    "light_target_pct=%s only_brighten=%s action=%s",
                     self.zone_name,
                     entry.entity_id,
-                    dimmer_pct,
+                    zone_pct,
                     entry.target_pct,
                     only_brighten,
                     entry.action,

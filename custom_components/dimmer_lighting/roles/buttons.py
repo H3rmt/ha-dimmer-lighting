@@ -65,8 +65,8 @@ async def async_handle_button_event(
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s button decision: button=%s target=%s%% active=%s "
-            "margin=%d%% action=%s",
+            "Zone %s button decision: button=%s button_target_pct=%s "
+            "current_zone_target_pct=%s toggle_margin_pct=%s action=%s",
             zone.zone_name,
             button_entity,
             target_pct,

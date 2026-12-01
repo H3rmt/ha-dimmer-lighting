@@ -66,7 +66,7 @@ async def async_handle_switch_change(
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s switch input: entity=%s state=%s level=%s%%",
+            "Zone %s switch input: entity=%s state=%s zone_target_pct=%s",
             zone.zone_name,
             entity_id,
             new_state.state,

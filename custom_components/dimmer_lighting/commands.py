@@ -31,7 +31,10 @@ async def async_turn_on_entities(
         )
     except HomeAssistantError:
         _LOGGER.exception(
-            "Zone %s failed to set %s to %s%%", zone_name, entity_ids, brightness_pct
+            "Zone %s failed to set light brightness: entities=%s target_pct=%s",
+            zone_name,
+            entity_ids,
+            brightness_pct,
         )
 
 
@@ -49,4 +52,6 @@ async def async_turn_off_entities(
             "light", "turn_off", service_data, blocking=True, context=context
         )
     except HomeAssistantError:
-        _LOGGER.exception("Zone %s failed to turn off %s", zone_name, entity_ids)
+        _LOGGER.exception(
+            "Zone %s failed to turn lights off: entities=%s", zone_name, entity_ids
+        )

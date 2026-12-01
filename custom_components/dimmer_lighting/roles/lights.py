@@ -38,7 +38,7 @@ class LightPlanEntry:
 def plan_light_actions(
     light_configs: Sequence[LightConfig],
     states: Mapping[str, State | None],
-    dimmer_pct: float,
+    zone_pct: float,
     *,
     only_brighten: bool,
     zone_name: str,
@@ -56,7 +56,7 @@ def plan_light_actions(
             continue
         try:
             target_pct = calculate_light_brightness_pct(
-                dimmer_pct,
+                zone_pct,
                 range_start=config.range_start,
                 range_end=config.range_end,
                 curve=config.curve,
@@ -65,7 +65,10 @@ def plan_light_actions(
             )
         except ValueError:
             _LOGGER.exception(
-                "Zone %s has an invalid mapping for %s", zone_name, config.entity_id
+                "Zone %s has invalid light mapping: entity=%s zone_target_pct=%s",
+                zone_name,
+                config.entity_id,
+                zone_pct,
             )
             continue
 
