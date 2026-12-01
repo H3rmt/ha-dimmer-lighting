@@ -1,0 +1,407 @@
+blueprint:
+  name: Light Control
+  description: Syncs dimmer switches and controls background, main and work lighting
+  domain: automation
+  input:
+    linked_entities:
+      name: Dimmer Switches
+      description: Dimmers to be synced that control the lights
+      selector:
+        entity:
+          domain: light
+          multiple: true
+          reorder: false
+    background_lights:
+      name: Background Lights
+      description: The lights that make up the background lighting
+      selector:
+        entity:
+          domain: light
+          multiple: true
+          reorder: false
+    main_lights:
+      name: Main Lights
+      description: The lights that make up the main lighting - leave empty to disable
+      default: []
+      selector:
+        entity:
+          domain: light
+          multiple: true
+          reorder: false
+    work_lights:
+      name: Work Lights
+      description: The lights that make up the work lighting - leave empty to disable
+      default: []
+      selector:
+        entity:
+          domain: light
+          multiple: true
+          reorder: false
+    background_max:
+      name: Background Range End
+      description: Dimmer percentage at which the background lights reach full brightness (0 to disable)
+      default: 20
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    main_start:
+      name: Main Range Start
+      description: Dimmer percentage at which the main lights switch on
+      default: 20
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    main_end:
+      name: Main Range End
+      description: Dimmer percentage at which the main lights reach full brightness
+      default: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    work_start:
+      name: Work Range Start
+      description: Dimmer percentage at which the work lights switch on
+      default: 80
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    work_end:
+      name: Work Range End
+      description: Dimmer percentage at which the work lights reach full brightness
+      default: 100
+      selector:
+        number:
+          min: 0
+          max: 120
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    background_curve:
+      name: Background Brightness Curve
+      description: >
+        Brightness curve used for the background lights.
+        Linear increases evenly, square starts slowly, focus gives most brightness during the first part of the dimmer range, and sqrt starts quickly.
+      default: linear
+      selector:
+        select:
+          options:
+            - label: Linear
+              value: linear
+            - label: Square
+              value: square
+            - label: Square root
+              value: sqrt
+            - label: Focus
+              value: focus
+    main_curve:
+      name: Main Brightness Curve
+      description: >
+        Brightness curve used for the main lights.
+        Linear increases evenly, square starts slowly, focus gives most brightness during the first part of the dimmer range, and sqrt starts quickly.
+      default: sqrt
+      selector:
+        select:
+          options:
+            - label: Linear
+              value: linear
+            - label: Square
+              value: square
+            - label: Square root
+              value: sqrt
+            - label: Focus
+              value: focus
+    work_curve:
+      name: Work Brightness Curve
+      description: >
+        Brightness curve used for the work lights.
+        Linear increases evenly, square starts slowly, focus gives most brightness during the first part of the dimmer range, and sqrt starts quickly.
+      default: linear
+      selector:
+        select:
+          options:
+            - label: Linear
+              value: linear
+            - label: Square
+              value: square
+            - label: Square root
+              value: sqrt
+            - label: Focus
+              value: focus
+    turn_on_brightness:
+      name: Turn-On Brightness
+      description: >
+        Fallback brightness percentage used when a dimmer changes from off to on without reporting a brightness.
+        A brightness explicitly set by another control (such as the Flic button automation) is preserved.
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+
+mode: restart
+max_exceeded: silent
+
+trigger:
+  # Only linked dimmers trigger; listen to their state and attribute changes.
+  - platform: state
+    entity_id: !input linked_entities
+
+variables:
+  linked_entities: !input linked_entities
+  background_lights: !input background_lights
+  main_lights: !input main_lights
+  work_lights: !input work_lights
+  background_max: !input background_max
+  main_start: !input main_start
+  main_end: !input main_end
+  work_start: !input work_start
+  work_end: !input work_end
+  background_curve: !input background_curve
+  main_curve: !input main_curve
+  work_curve: !input work_curve
+  turn_on_brightness: !input turn_on_brightness
+
+  # groups as clean lists - optional inputs that were left empty become []
+  background_group: "{{ background_lights if background_lights else [] }}"
+  main_group: "{{ main_lights if main_lights else [] }}"
+  work_group: "{{ work_lights if work_lights else [] }}"
+
+  # a group only does something when it has lights and a valid range
+  background_enabled: "{{ background_max > 0 }}"
+  main_enabled: "{{ main_group | length > 0 and main_end > main_start }}"
+  work_enabled: "{{ work_group | length > 0 and work_end > work_start }}"
+
+  # switched from off to on
+  just_turned_on: >
+    {{ trigger.from_state is not none and trigger.to_state is not none and trigger.from_state.state == 'off' and trigger.to_state.state == 'on' }}
+
+  dimmer_on: >
+    {{ trigger.to_state is not none and trigger.to_state.state == 'on' }}
+
+  # Brightness reported by the dimmer.
+  reported_brightness: >
+    {{ trigger.to_state.attributes.brightness | default(0, true) | int if trigger.to_state is not none else 0 }}
+
+  brightness: >
+    {{ reported_brightness if just_turned_on and reported_brightness > 0
+       else ((turn_on_brightness * 2.55) | round(0) | int if just_turned_on else reported_brightness) }}
+
+  # 0 - 100 percent brightness
+  dimmer_pct: "{{ (brightness / 2.55) | round(1) }}"
+
+  other_dimmers: >
+    {{
+      linked_entities
+      if just_turned_on
+      else (
+        linked_entities
+        | reject('eq', trigger.entity_id | default(''))
+        | list
+      )
+    }}
+  # dimmers that are out of sync with the changed one (state or brightness)
+  sync_dimmers: >
+    {{
+      (expand(other_dimmers)
+        | selectattr('state', 'ne', trigger.to_state.state)
+        | map(attribute='entity_id')
+        | list)
+      +
+      (expand(other_dimmers)
+        | selectattr('state', 'eq', 'on')
+        | selectattr('attributes.brightness', 'defined')
+        | selectattr('attributes.brightness', 'ne', brightness)
+        | map(attribute='entity_id')
+        | list)
+      | unique
+      | list
+    }}
+
+
+  # targets for the light groups: 'off' or a brightness value (1-255)
+  background_target: >
+    {% set max_pct = background_max | float(0) %}
+    {% set dimmer_pct_value = dimmer_pct | float(0) %}
+    {% if max_pct <= 0 or not dimmer_on or dimmer_pct_value <= 0 %}
+      off
+    {% else %}
+      {% set x = [dimmer_pct_value / max_pct, 1] | min %}
+      {% set y =
+        x if background_curve == 'linear'
+        else x * x if background_curve == 'square'
+        else (
+          x * 0.4 if x <= 0.5
+          else 0.2 + (x - 0.5) * 1.0 if x <= 0.9
+          else 0.6 + (x - 0.9) * 4.0 if x <= 0.95
+          else 0.8 + (x - 0.95) * 4.0
+        ) if background_curve == 'focus'
+        else sqrt(x)
+      %}
+      {{ ((2 + 98 * y) * 2.55) | round(0) | int }}
+    {% endif %}
+  main_target: >
+    {% set main_start_v = main_start | float(0) %}
+    {% set main_end_v = main_end | float(0) %}
+    {% set dimmer_pct_value = dimmer_pct | float(0) %}
+    {% if main_end_v <= main_start_v or not dimmer_on or dimmer_pct_value < main_start_v %}
+      off
+    {% else %}
+      {% set x = [[(dimmer_pct_value - main_start_v) / (main_end_v - main_start_v), 0] | max, 1] | min %}
+      {% set y =
+        x if main_curve == 'linear'
+        else x * x if main_curve == 'square'
+        else (
+          x * 0.4 if x <= 0.5
+          else 0.2 + (x - 0.5) * 1.0 if x <= 0.9
+          else 0.6 + (x - 0.9) * 4.0 if x <= 0.95
+          else 0.8 + (x - 0.95) * 4.0
+        ) if main_curve == 'focus'
+        else sqrt(x)
+      %}
+      {{ ((3 + 97 * y) * 2.55) | round(0) | int }}
+    {% endif %}
+  work_target: >
+    {% set work_start_v = work_start | float(0) %}
+    {% set work_end_v = work_end | float(0) %}
+    {% set dimmer_pct_value = dimmer_pct | float(0) %}
+    {% if work_end_v <= work_start_v or not dimmer_on or dimmer_pct_value < work_start_v %}
+      off
+    {% else %}
+      {% set x = [[(dimmer_pct_value - work_start_v) / (work_end_v - work_start_v), 0] | max, 1] | min %}
+      {% set y =
+        x if work_curve == 'linear'
+        else x * x if work_curve == 'square'
+        else (
+          x * 0.4 if x <= 0.5
+          else 0.2 + (x - 0.5) * 1.0 if x <= 0.9
+          else 0.6 + (x - 0.9) * 4.0 if x <= 0.95
+          else 0.8 + (x - 0.95) * 4.0
+        ) if work_curve == 'focus'
+        else sqrt(x)
+      %}
+      {{ ((4 + 96 * y) * 2.55) | round(0) | int }}
+    {% endif %}
+
+  # does a group need updating? (any of its lights differs from its target)
+  background_differs: >
+    {{ (expand(background_group) | selectattr('state', 'ne', 'off') | list | count > 0) if background_target == 'off'
+       else ((expand(background_group) | selectattr('state', 'eq', 'off') | list | count > 0)
+             or (expand(background_group) | selectattr('attributes.brightness', 'defined')
+                 | selectattr('attributes.brightness', 'ne', background_target) | list | count > 0)) }}
+  main_differs: >
+    {{ (expand(main_group) | selectattr('state', 'ne', 'off') | list | count > 0) if main_target == 'off'
+       else ((expand(main_group) | selectattr('state', 'eq', 'off') | list | count > 0)
+             or (expand(main_group) | selectattr('attributes.brightness', 'defined')
+                 | selectattr('attributes.brightness', 'ne', main_target) | list | count > 0)) }}
+  work_differs: >
+    {{ (expand(work_group) | selectattr('state', 'ne', 'off') | list | count > 0) if work_target == 'off'
+       else ((expand(work_group) | selectattr('state', 'eq', 'off') | list | count > 0)
+             or (expand(work_group) | selectattr('attributes.brightness', 'defined')
+                 | selectattr('attributes.brightness', 'ne', work_target) | list | count > 0)) }}
+
+action:
+  # bring all the other dimmers to the same brightness as the one that changed
+  - if:
+      - condition: template
+        value_template: "{{ sync_dimmers | length > 0 and dimmer_on }}"
+    then:
+      - service: light.turn_on
+        target:
+          entity_id: "{{ sync_dimmers }}"
+        data:
+          brightness: "{{ brightness }}"
+  - if:
+      - condition: template
+        value_template: "{{ sync_dimmers | length > 0 and not dimmer_on }}"
+    then:
+      - service: light.turn_off
+        target:
+          entity_id: "{{ sync_dimmers }}"
+
+  # background lights
+  - if:
+      - condition: template
+        value_template: "{{ background_enabled and background_differs and background_target == 'off' }}"
+    then:
+      - service: light.turn_off
+        target:
+          entity_id: "{{ background_group }}"
+      - delay:
+          seconds: 2
+      - action: light.turn_off
+        target:
+          entity_id: "{{ background_group }}"
+  - if:
+      - condition: template
+        value_template: "{{ background_enabled and background_differs and background_target != 'off' }}"
+    then:
+      - service: light.turn_on
+        target:
+          entity_id: "{{ background_group }}"
+        data:
+          brightness: "{{ background_target }}"
+
+  # main lights
+  - if:
+      - condition: template
+        value_template: "{{ main_enabled and main_differs and main_target == 'off' }}"
+    then:
+      - service: light.turn_off
+        target:
+          entity_id: "{{ main_group }}"
+      - delay:
+          seconds: 2
+      - action: light.turn_off
+        target:
+          entity_id: "{{ main_group }}"
+  - if:
+      - condition: template
+        value_template: "{{ main_enabled and main_differs and main_target != 'off' }}"
+    then:
+      - service: light.turn_on
+        target:
+          entity_id: "{{ main_group }}"
+        data:
+          brightness: "{{ main_target }}"
+
+  # work lights
+  - if:
+      - condition: template
+        value_template: "{{ work_enabled and work_differs and work_target == 'off' }}"
+    then:
+      - service: light.turn_off
+        target:
+          entity_id: "{{ work_group }}"
+      - delay:
+          seconds: 2
+      - action: light.turn_off
+        target:
+          entity_id: "{{ work_group }}"
+  - if:
+      - condition: template
+        value_template: "{{ work_enabled and work_differs and work_target != 'off' }}"
+    then:
+      - service: light.turn_on
+        target:
+          entity_id: "{{ work_group }}"
+        data:
+          brightness: "{{ work_target }}"

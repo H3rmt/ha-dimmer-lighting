@@ -1,0 +1,152 @@
+blueprint:
+  name: Button Dimmer Control
+  description: >
+    Use button event entities to control linked dimmers.
+    Click and double-click set the dimmer brightness; hold waits, then turns
+    the linked dimmers off so the Light Control automation turns off its lights.
+  domain: automation
+  homeassistant:
+    min_version: "2026.10.0"
+  input:
+    button_events:
+      name: Button Event Entities
+      description: >
+        Select button event entities. Set the three event-type inputs below to values listed
+        in their event_types attributes; all selected entities should use the same values.
+      selector:
+        entity:
+          domain: event
+          multiple: true
+    single_press_event_type:
+      name: Single-Press Event Type
+      description: Event type reported by the selected entities for a single press.
+      default: click
+      selector:
+        text:
+    double_press_event_type:
+      name: Double-Press Event Type
+      description: Event type reported by the selected entities for a double press.
+      default: double_click
+      selector:
+        text:
+    hold_event_type:
+      name: Hold Event Type
+      description: Event type reported by the selected entities for a hold.
+      default: hold
+      selector:
+        text:
+    linked_dimmers:
+      name: Linked Dimmers
+      description: Select the dimmers also selected by the Light Control automation.
+      selector:
+        entity:
+          domain: light
+          multiple: true
+    button_brightness:
+      name: Click Brightness
+      description: Brightness to set on a click, unless the lights are already at or above it.
+      default: 20
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    button_double_brightness:
+      name: Double-Click Brightness
+      description: Brightness to set on a double-click, unless the lights are already at or above it.
+      default: 80
+      selector:
+        number:
+          min: 1
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+          mode: slider
+    hold_off_delay_seconds:
+      name: Hold-Off Delay
+      description: Seconds to wait after a hold event before turning off the linked dimmers.
+      default: 30
+      selector:
+        number:
+          min: 0
+          max: 300
+          step: 1
+          unit_of_measurement: seconds
+          mode: slider
+
+mode: restart
+max_exceeded: silent
+
+variables:
+  linked_dimmers: !input linked_dimmers
+  button_brightness: !input button_brightness
+  button_double_brightness: !input button_double_brightness
+  selected_brightness_pct: >
+    {{ button_double_brightness if trigger.id == 'double_press' else button_brightness }}
+  selected_brightness: "{{ (selected_brightness_pct | float(0) * 2.55) | round(0) | int }}"
+  active_brightnesses: >
+    {{ expand(linked_dimmers)
+       | selectattr('state', 'eq', 'on')
+       | map(attribute='attributes.brightness')
+       | map('default', 0)
+       | map('int', 0)
+       | list }}
+  dimmer_is_on: "{{ active_brightnesses | length > 0 }}"
+  dimmer_is_below_target: >
+    {{ dimmer_is_on
+       and (active_brightnesses | select('ge', selected_brightness) | list | count == 0) }}
+
+triggers:
+  - trigger: event.received
+    target:
+      entity_id: !input button_events
+    options:
+      event_type:
+        - !input single_press_event_type
+    id: single_press
+  - trigger: event.received
+    target:
+      entity_id: !input button_events
+    options:
+      event_type:
+        - !input double_press_event_type
+    id: double_press
+  - trigger: event.received
+    target:
+      entity_id: !input button_events
+    options:
+      event_type:
+        - !input hold_event_type
+    id: hold
+
+actions:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id: hold
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input linked_dimmers
+            data:
+              brightness_pct: "{{ selected_brightness_pct }} - 15"
+          - delay:
+              seconds: !input hold_off_delay_seconds
+          - action: light.turn_off
+            target:
+              entity_id: !input linked_dimmers
+      - conditions:
+          - condition: template
+            value_template: "{{ not dimmer_is_on or dimmer_is_below_target }}"
+        sequence:
+          - action: light.turn_on
+            target:
+              entity_id: !input linked_dimmers
+            data:
+              brightness_pct: "{{ selected_brightness_pct }}"
+    default:
+      - action: light.turn_off
+        target:
+          entity_id: !input linked_dimmers
