@@ -81,7 +81,7 @@
       },
       "error": {
         "invalid_name": "Enter a name.",
-        "entity_already_configured": "This dimmer is already in the zone."
+        "entity_already_configured": "This entity is already used in the zone."
       }
     },
     "switch": {
@@ -116,7 +116,7 @@
       },
       "error": {
         "invalid_name": "Enter a name.",
-        "entity_already_configured": "This switch is already in the zone."
+        "entity_already_configured": "This entity is already used in the zone."
       }
     },
     "light": {
@@ -159,7 +159,7 @@
       },
       "error": {
         "invalid_name": "Enter a name.",
-        "entity_already_configured": "This light is already in the zone.",
+        "entity_already_configured": "This entity is already used in the zone.",
         "invalid_range": "The range end and maximum brightness must be greater than their start and minimum values."
       }
     },
@@ -203,7 +203,7 @@
       },
       "error": {
         "invalid_name": "Enter a name.",
-        "entity_already_configured": "This button is already in the zone."
+        "entity_already_configured": "This entity is already used in the zone."
       }
     }
   }

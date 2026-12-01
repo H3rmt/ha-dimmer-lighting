@@ -68,6 +68,38 @@ def test_external_activity_invalidates_a_pending_fade(make_zone_controller) -> N
     asyncio.run(exercise())
 
 
+def test_external_activity_cancels_a_fade_after_its_first_frame(
+    make_zone_controller,
+) -> None:
+    """A fade stops progressing when new activity arrives mid-transition."""
+
+    async def exercise() -> None:
+        controller = _controller(make_zone_controller)
+        controller.is_internal_context = Mock(return_value=False)
+        first_frame_applied = asyncio.Event()
+
+        async def apply_frame(**kwargs) -> None:
+            first_frame_applied.set()
+
+        controller._async_apply_zone_level_once.side_effect = apply_frame
+        context = Context()
+        await controller.async_apply_zone_level(
+            pct=100,
+            only_brighten=False,
+            context=context,
+            transition=10,
+        )
+        await asyncio.wait_for(first_frame_applied.wait(), timeout=1)
+
+        controller.note_external_activity(Context())
+        await asyncio.sleep(0.05)
+
+        controller._async_apply_zone_level_once.assert_awaited_once()
+        controller.shutdown()
+
+    asyncio.run(exercise())
+
+
 def test_normal_zone_level_change_is_immediate(make_zone_controller) -> None:
     """A normal request applies immediately without requesting a software fade."""
 

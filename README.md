@@ -54,7 +54,8 @@ and any new input cancels a running fade.
 Each config entry is one zone. Setup parses its dimmer, light, button, and
 switch subentries into typed runtime config, creates one `ZoneController`,
 registers state listeners, and adds the zone's **Brightness** and **Fade off**
-entities.
+entities. Subentry flows prevent reusing an entity across roles, avoiding
+competing input/output commands to the same entity.
 
 At runtime, state listeners route dimmer, switch, and button events to the
 corresponding role handler. The controller tracks its own Home Assistant

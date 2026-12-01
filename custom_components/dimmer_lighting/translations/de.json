@@ -81,7 +81,7 @@
       },
       "error": {
         "invalid_name": "Gib einen Namen ein.",
-        "entity_already_configured": "Dieser Dimmer ist bereits in der Zone eingerichtet."
+        "entity_already_configured": "Diese Entität wird in dieser Zone bereits verwendet."
       }
     },
     "switch": {
@@ -116,7 +116,7 @@
       },
       "error": {
         "invalid_name": "Gib einen Namen ein.",
-        "entity_already_configured": "Dieser Schalter ist bereits in der Zone eingerichtet."
+        "entity_already_configured": "Diese Entität wird in dieser Zone bereits verwendet."
       }
     },
     "light": {
@@ -159,7 +159,7 @@
       },
       "error": {
         "invalid_name": "Gib einen Namen ein.",
-        "entity_already_configured": "Dieses Licht ist bereits in der Zone eingerichtet.",
+        "entity_already_configured": "Diese Entität wird in dieser Zone bereits verwendet.",
         "invalid_range": "Das Ende des Dimmerbereichs und die maximale Helligkeit müssen größer als Startwert und minimale Helligkeit sein."
       }
     },
@@ -203,7 +203,7 @@
       },
       "error": {
         "invalid_name": "Gib einen Namen ein.",
-        "entity_already_configured": "Dieser Taster ist bereits in der Zone eingerichtet."
+        "entity_already_configured": "Diese Entität wird in dieser Zone bereits verwendet."
       }
     }
   }

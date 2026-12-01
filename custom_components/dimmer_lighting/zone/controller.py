@@ -11,6 +11,7 @@ import asyncio
 import math
 from collections import deque
 from collections.abc import Awaitable, Iterable
+from dataclasses import dataclass
 
 from homeassistant.components.number import NumberEntity
 from homeassistant.config_entries import ConfigEntry
@@ -42,6 +43,18 @@ from ..roles.switches import SwitchSyncPlan, plan_switch_sync
 _MAX_INTERNAL_CONTEXTS = 128
 # Fades apply at most one frame per second and light to limit service traffic.
 _TRANSITION_STEP_SECONDS = 1.0
+
+
+@dataclass(frozen=True)
+class _TargetRequest:
+    """One requested zone target waiting to be applied or faded."""
+
+    revision: int
+    target_pct: float
+    context: Context
+    force_switch_on_entity_id: str | None
+    source_entity_id: str | None
+    duration: float
 
 
 class ZoneController:
@@ -102,9 +115,7 @@ class ZoneController:
         self._internal_context_ids: set[str] = set()
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
         self._target_revision = 0
-        self._pending_target: (
-            tuple[int, float, Context, str | None, str | None, float] | None
-        ) = None
+        self._pending_target: _TargetRequest | None = None
         self._target_changed = asyncio.Event()
         self._target_worker: asyncio.Task[None] | None = None
         self._number_entity: NumberEntity | None = None
@@ -202,13 +213,13 @@ class ZoneController:
                     self.schedule_delayed_dimmer_off(context, revision=revision)
             return
 
-        self._pending_target = (
-            revision,
-            pct,
-            context,
-            force_switch_on_entity_id,
-            source_entity_id,
-            float(duration),
+        self._pending_target = _TargetRequest(
+            revision=revision,
+            target_pct=pct,
+            context=context,
+            force_switch_on_entity_id=force_switch_on_entity_id,
+            source_entity_id=source_entity_id,
+            duration=float(duration),
         )
         self._target_changed.set()
         if self._target_worker is None or self._target_worker.done():
@@ -246,34 +257,28 @@ class ZoneController:
             if request is None:
                 continue
 
-            (
-                revision,
-                target_pct,
-                context,
-                force_switch_on_entity_id,
-                source_entity_id,
-                duration,
-            ) = request
             start_pct = self.applied_pct
-            delta = target_pct - start_pct
+            delta = request.target_pct - start_pct
 
             if abs(delta) < 0.05:
-                levels = [target_pct]
+                levels = [request.target_pct]
+                interval = 0.0
+                wait_before_first_step = False
             else:
-                steps = max(1, math.ceil(duration / _TRANSITION_STEP_SECONDS))
+                steps = max(1, math.ceil(request.duration / _TRANSITION_STEP_SECONDS))
                 levels = [
                     start_pct + delta * step / steps for step in range(1, steps + 1)
                 ]
-                if steps == 1:
-                    # A fade shorter than one step would otherwise apply its
-                    # lone frame immediately, behaving like an instant off;
-                    # defer it so the fade interval still elapses.
-                    levels = [None, target_pct]
+                # A fade shorter than one step has no intermediate frame; defer
+                # its endpoint so it still spans the requested duration.
+                wait_before_first_step = steps == 1
+                interval = (
+                    request.duration / (steps - 1) if steps > 1 else request.duration
+                )
 
             completed = True
-            interval = duration / max(1, len(levels) - 1)
             for index, level in enumerate(levels):
-                if level is None:
+                if wait_before_first_step or index > 0:
                     try:
                         await asyncio.wait_for(self._target_changed.wait(), interval)
                     except TimeoutError:
@@ -281,23 +286,22 @@ class ZoneController:
                     else:
                         completed = False
                         break
-                    continue
 
-                if revision != self._target_revision:
+                if request.revision != self._target_revision:
                     completed = False
                     break
 
                 final_step = index == len(levels) - 1
                 async with self.lock:
-                    if revision != self._target_revision:
+                    if request.revision != self._target_revision:
                         completed = False
                         break
                     await self._async_apply_zone_level_once(
                         pct=level,
                         only_brighten=False,
-                        context=context,
-                        force_switch_on_entity_id=force_switch_on_entity_id,
-                        source_entity_id=source_entity_id,
+                        context=request.context,
+                        force_switch_on_entity_id=request.force_switch_on_entity_id,
+                        source_entity_id=request.source_entity_id,
                         sync_dimmers=final_step,
                     )
                     self.applied_pct = level
@@ -306,20 +310,18 @@ class ZoneController:
                 if final_step:
                     break
 
-                if revision != self._target_revision:
+                if request.revision != self._target_revision:
                     completed = False
                     break
 
-                try:
-                    await asyncio.wait_for(self._target_changed.wait(), interval)
-                except TimeoutError:
-                    pass
-                else:
-                    completed = False
-                    break
-
-            if completed and revision == self._target_revision and target_pct == 0:
-                self.schedule_delayed_dimmer_off(context, revision=revision)
+            if (
+                completed
+                and request.revision == self._target_revision
+                and request.target_pct == 0
+            ):
+                self.schedule_delayed_dimmer_off(
+                    request.context, revision=request.revision
+                )
 
     async def _async_apply_zone_level_once(
         self,

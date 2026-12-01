@@ -12,6 +12,7 @@ from custom_components.dimmer_lighting.const import (
     CONF_LIGHT_BRIGHTNESS_MIN,
     CONF_RANGE_END,
     CONF_RANGE_START,
+    SUBENTRY_LIGHT,
 )
 from custom_components.dimmer_lighting.subentries.base import RoleSubentryFlow
 from custom_components.dimmer_lighting.subentries.button import ButtonSubentryFlow
@@ -36,6 +37,49 @@ def test_switch_selector_accepts_light_entities_only() -> None:
     selector = SwitchSubentryFlow.create_schema.schema[CONF_ENTITY_ID]
 
     assert selector.config["domain"] == ["light"]
+
+
+def test_entity_cannot_be_reused_across_roles() -> None:
+    """Entity uniqueness spans all role types within the current zone."""
+    existing = SimpleNamespace(
+        subentry_id="existing-light", data={CONF_ENTITY_ID: "light.shared"}
+    )
+    get_subentries = Mock(
+        side_effect=lambda role_type: [existing] if role_type == SUBENTRY_LIGHT else []
+    )
+    flow = SimpleNamespace(
+        entity_key=CONF_ENTITY_ID,
+        _get_entry=lambda: SimpleNamespace(get_subentries_of_type=get_subentries),
+    )
+
+    assert RoleSubentryFlow._entity_is_already_used(flow, "light.shared")
+    assert not RoleSubentryFlow._entity_is_already_used(
+        flow, "light.shared", current_subentry_id="existing-light"
+    )
+
+
+def test_reconfigure_keeps_existing_entity_assignments_editable() -> None:
+    """Legacy duplicate assignments can still be edited without changing ID."""
+    subentry = SimpleNamespace(
+        subentry_id="existing-light", data={CONF_ENTITY_ID: "light.shared"}
+    )
+    update = Mock(return_value="updated")
+    is_used = Mock(return_value=True)
+    flow = SimpleNamespace(
+        entity_key=CONF_ENTITY_ID,
+        _get_entry=lambda: object(),
+        _get_reconfigure_subentry=lambda: subentry,
+        _entity_is_already_used=is_used,
+        _validate_role=Mock(return_value=True),
+        async_update_and_abort=update,
+    )
+
+    result = asyncio.run(
+        RoleSubentryFlow.async_step_reconfigure(flow, {CONF_ENTITY_ID: "light.shared"})
+    )
+
+    assert result == "updated"
+    is_used.assert_not_called()
 
 
 def test_light_create_persists_default_mapping_for_later_configuration() -> None:

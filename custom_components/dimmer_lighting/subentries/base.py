@@ -10,6 +10,16 @@ from homeassistant.config_entries import ConfigSubentryFlow, SubentryFlowResult
 from homeassistant.const import CONF_ENTITY_ID, CONF_NAME
 from homeassistant.helpers import selector
 
+from ..const import SUBENTRY_BUTTON, SUBENTRY_DIMMER, SUBENTRY_LIGHT, SUBENTRY_SWITCH
+
+
+_ENTITY_ROLE_TYPES = (
+    SUBENTRY_DIMMER,
+    SUBENTRY_LIGHT,
+    SUBENTRY_BUTTON,
+    SUBENTRY_SWITCH,
+)
+
 
 def entity_selector(entity_domain: str):
     """Create a single-entity selector for the requested domain."""
@@ -41,11 +51,13 @@ class RoleSubentryFlow(ConfigSubentryFlow):
     def _entity_is_already_used(
         self, entity_id: str, current_subentry_id: str | None = None
     ) -> bool:
-        """Prevent one entity being added twice with the same role."""
+        """Prevent one entity from being assigned multiple roles in a zone."""
+        entry = self._get_entry()
         return any(
             subentry.subentry_id != current_subentry_id
             and subentry.data.get(self.entity_key) == entity_id
-            for subentry in self._get_entry().get_subentries_of_type(self.role_type)
+            for role_type in _ENTITY_ROLE_TYPES
+            for subentry in entry.get_subentries_of_type(role_type)
         )
 
     def _show_form(
@@ -102,8 +114,10 @@ class RoleSubentryFlow(ConfigSubentryFlow):
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            if self._entity_is_already_used(
-                user_input[self.entity_key], subentry.subentry_id
+            entity_id = user_input[self.entity_key]
+            current_entity_id = subentry.data.get(self.entity_key)
+            if entity_id != current_entity_id and self._entity_is_already_used(
+                entity_id, subentry.subentry_id
             ):
                 errors["base"] = "entity_already_configured"
             elif not self._validate_role(user_input):

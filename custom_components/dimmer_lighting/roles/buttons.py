@@ -52,7 +52,7 @@ async def async_handle_button_event(
         return
 
     if event_type == button.hold_event_type:
-        await _async_handle_hold(zone, context)
+        await zone.async_fade_off(context)
         return
 
     if event_type == button.click_event_type:
@@ -80,11 +80,3 @@ async def async_handle_button_event(
         only_brighten=not turn_off,
         context=context,
     )
-
-
-async def _async_handle_hold(
-    zone: ZoneController,
-    context: Context,
-) -> None:
-    """Acknowledge the hold, then fade the zone off in software."""
-    await zone.async_fade_off(context)
