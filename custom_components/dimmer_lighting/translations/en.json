@@ -20,15 +20,31 @@
     "step": {
       "init": {
         "title": "Zone settings",
-        "description": "Control diagnostic logging and dimmer shutoff timing for this zone.",
+        "description": "Control diagnostic logging, software transitions, and off delays for this zone.",
         "data": {
           "debug": "Enable debugging",
-          "dimmer_off_delay_seconds": "Delay dimmer shutoff after reaching 0%"
+          "dimmer_off_delay_seconds": "Delay dimmer shutoff after reaching 0%",
+          "transition_duration_seconds": "Software transition duration",
+          "delayed_off_seconds": "Delayed-off button delay"
         },
         "data_description": {
           "debug": "Log dimmer state changes and button events for this zone in the Home Assistant log.",
-          "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%."
+          "dimmer_off_delay_seconds": "Wait this many seconds before turning dimmers off after a zero/off request. Set to 0 to leave dimmers on at 0%.",
+          "transition_duration_seconds": "Fade the whole zone to its new level over this many seconds. Set to 0 for immediate changes.",
+          "delayed_off_seconds": "How long the Delayed off button waits before turning the zone off. New activity cancels the pending off."
         }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "brightness": {
+        "name": "Brightness"
+      }
+    },
+    "button": {
+      "delayed_off": {
+        "name": "Delayed off"
       }
     }
   },

@@ -90,6 +90,7 @@ def test_switch_transition_applies_zone_level(
         "pct": expected_pct,
         "only_brighten": only_brighten,
         "context": context,
+        "source_entity_id": config.entity_id,
     }
     if new_state == "on":
         call_kwargs["force_switch_on_entity_id"] = config.entity_id
@@ -148,4 +149,5 @@ def test_light_entity_switch_forces_its_configured_activation_brightness() -> No
         only_brighten=True,
         context=context,
         force_switch_on_entity_id=config.entity_id,
+        source_entity_id=config.entity_id,
     )

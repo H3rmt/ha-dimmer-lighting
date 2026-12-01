@@ -49,46 +49,46 @@ async def async_handle_button_event(
     context: Context,
 ) -> None:
     """Choose and apply the configured action for a button event."""
-    async with zone.lock:
-        zone.cancel_pending_off()
-        if not zone.dimmer_configs and not zone.switch_configs:
-            _LOGGER.warning(
-                "Zone %s received %s from %s but has no configured dimmers or switches",
-                zone.zone_name,
-                event_type,
-                button_entity,
-            )
-            return
-
-        if event_type == button.hold_event_type:
-            await _async_handle_hold(zone, button, context)
-            return
-
-        if event_type == button.click_event_type:
-            target_pct = button.click_brightness
-        else:
-            target_pct = button.double_click_brightness
-
-        active = zone.active_zone_brightness()
-        turn_off = should_turn_zone_off(active, target_pct)
-
-        if zone.debug_enabled:
-            DEBUG_LOGGER.info(
-                "Zone %s button decision: button=%s target=%s%% active=%s "
-                "margin=%d%% action=%s",
-                zone.zone_name,
-                button_entity,
-                target_pct,
-                BRIGHTNESS_TOLERANCE_PCT,
-                active,
-                "turn_off" if turn_off else "set_brightness",
-            )
-
-        await zone.async_apply_zone_level(
-            pct=0.0 if turn_off else target_pct,
-            only_brighten=not turn_off,
-            context=context,
+    if zone.is_internal_context(context):
+        return
+    if not zone.dimmer_configs and not zone.switch_configs:
+        _LOGGER.warning(
+            "Zone %s received %s from %s but has no configured dimmers or switches",
+            zone.zone_name,
+            event_type,
+            button_entity,
         )
+        return
+
+    if event_type == button.hold_event_type:
+        await _async_handle_hold(zone, button, context)
+        return
+
+    if event_type == button.click_event_type:
+        target_pct = button.click_brightness
+    else:
+        target_pct = button.double_click_brightness
+
+    active = zone.active_zone_brightness()
+    turn_off = should_turn_zone_off(active, target_pct)
+
+    if zone.debug_enabled:
+        DEBUG_LOGGER.info(
+            "Zone %s button decision: button=%s target=%s%% active=%s "
+            "margin=%d%% action=%s",
+            zone.zone_name,
+            button_entity,
+            target_pct,
+            active,
+            BRIGHTNESS_TOLERANCE_PCT,
+            "turn_off" if turn_off else "set_brightness",
+        )
+
+    await zone.async_apply_zone_level(
+        pct=0.0 if turn_off else target_pct,
+        only_brighten=not turn_off,
+        context=context,
+    )
 
 
 async def _async_handle_hold(
@@ -99,13 +99,14 @@ async def _async_handle_hold(
     """Acknowledge the hold, then wait-to-off or fade off."""
 
     active = zone.active_zone_brightness()
-    # dim by 7 degres to indicate the hold was registered
+    # Keep the short acknowledgement as an immediate change; the subsequent
+    # hold-off request may then run as a software fade.
     await zone.async_apply_zone_level(
         pct=max(3.0, active - button.hold_dim_amount),
         only_brighten=False,
         context=context,
+        transition=0,
     )
-
     if button.fade_out_on_hold:
         await zone.async_apply_zone_level(
             pct=0.0,

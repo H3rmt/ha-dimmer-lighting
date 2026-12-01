@@ -20,15 +20,31 @@
     "step": {
       "init": {
         "title": "Zoneneinstellungen",
-        "description": "Konfiguriere die Diagnoseprotokollierung und die Verzögerung bis zum Ausschalten der Dimmer für diese Zone.",
+        "description": "Konfiguriere Diagnoseprotokollierung, Software-Überblendungen und Ausschaltverzögerungen für diese Zone.",
         "data": {
           "debug": "Debugging aktivieren",
-          "dimmer_off_delay_seconds": "Ausschalten der Dimmer nach Erreichen von 0 % verzögern"
+          "dimmer_off_delay_seconds": "Ausschalten der Dimmer nach Erreichen von 0 % verzögern",
+          "transition_duration_seconds": "Dauer der Software-Überblendung",
+          "delayed_off_seconds": "Verzögerung der Taste „Verzögert ausschalten“"
         },
         "data_description": {
           "debug": "Protokolliert Zustandsänderungen der Dimmer und Tasterereignisse für diese Zone im Home-Assistant-Protokoll.",
-          "dimmer_off_delay_seconds": "Warte diese Anzahl Sekunden, bevor Dimmer nach einer 0-%- oder Ausschaltanforderung ausgeschaltet werden. Bei 0 bleiben die Dimmer dauerhaft auf 0 % eingeschaltet."
+          "dimmer_off_delay_seconds": "Warte diese Anzahl Sekunden, bevor Dimmer nach einer 0-%- oder Ausschaltanforderung ausgeschaltet werden. Bei 0 bleiben die Dimmer dauerhaft auf 0 % eingeschaltet.",
+          "transition_duration_seconds": "Überblendet die gesamte Zone über diese Anzahl Sekunden auf die neue Helligkeit. Bei 0 erfolgt die Änderung sofort.",
+          "delayed_off_seconds": "Wartezeit der Taste „Verzögert ausschalten“. Neue Aktivität bricht das geplante Ausschalten ab."
         }
+      }
+    }
+  },
+  "entity": {
+    "number": {
+      "brightness": {
+        "name": "Helligkeit"
+      }
+    },
+    "button": {
+      "delayed_off": {
+        "name": "Verzögert ausschalten"
       }
     }
   },

@@ -16,12 +16,23 @@ def _controller() -> ZoneController:
     """Build a controller shell for isolated timer tests."""
     controller = object.__new__(ZoneController)
     controller.dimmer_off_delay_seconds = 0
+    controller.transition_duration_seconds = 0
+    controller.delayed_off_seconds = 30
     controller.dimmer_configs = []
     controller.dimmer_entities = ["light.dimmer"]
     controller.switch_configs = []
     controller.switch_entities = []
     controller._pending_off_task = None
     controller._pending_dimmer_off_task = None
+    controller._target_revision = 0
+    controller._activity_revision = 0
+    controller._pending_target = None
+    controller._target_changed = asyncio.Event()
+    controller._target_worker = None
+    controller._number_entity = None
+    controller.target_pct = 0
+    controller.applied_pct = 0
+    controller.lock = asyncio.Lock()
     controller.entry = SimpleNamespace(async_create_background_task=Mock())
     controller.hass = object()
     controller.zone_name = "Test"
@@ -56,7 +67,9 @@ def test_zero_level_application_requests_delayed_shutoff() -> None:
         controller.async_apply_zone_level(pct=0, only_brighten=False, context=context)
     )
 
-    controller.schedule_delayed_dimmer_off.assert_called_once_with(context)
+    controller.schedule_delayed_dimmer_off.assert_called_once_with(
+        context, revision=1
+    )
 
 
 def test_positive_delay_schedules_dimmer_shutoff() -> None:
@@ -101,6 +114,9 @@ def test_delayed_shutoff_only_targets_dimmers_still_on() -> None:
     }
     controller.hass = SimpleNamespace(states=SimpleNamespace(get=states.get))
     controller.lock = asyncio.Lock()
+    controller.target_pct = 0
+    controller._target_revision = 0
+    controller._activity_revision = 0
     controller.mark_internal_context = Mock()
     context = Context()
 
@@ -123,6 +139,7 @@ def test_active_zone_brightness_uses_on_switch_when_no_dimmers_are_on() -> None:
     """Buttons can read the configured zone level from a switch-only zone."""
     controller = _controller()
     controller.dimmer_configs = []
+    controller.target_pct = 42
     controller.switch_configs = [SwitchConfig("light.wall", "Wall", 42)]
     controller.hass = SimpleNamespace(
         states=SimpleNamespace(

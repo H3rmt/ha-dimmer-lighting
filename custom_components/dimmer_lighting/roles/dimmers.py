@@ -81,30 +81,27 @@ async def async_handle_dimmer_change(
     if zone.is_internal_context(context):
         return
 
-    async with zone.lock:
-        if zone.is_internal_context(context):
-            return
+    if zone.is_internal_context(context):
+        return
 
-        # A user moving a dimmer overrides a pending zone turn-off.
-        zone.cancel_pending_off()
+    config = zone.dimmer_by_entity[entity_id]
+    dimmer_on = new_state.state == "on"
+    dimmer_pct = dimmer_level_pct(config, new_state) if dimmer_on else 0.0
+    previous_pct = previous_level_pct(config, old_state)
+    only_brighten = dimmer_on and dimmer_pct >= previous_pct
 
-        config = zone.dimmer_by_entity[entity_id]
-        dimmer_on = new_state.state == "on"
-        dimmer_pct = dimmer_level_pct(config, new_state) if dimmer_on else 0.0
-        previous_pct = previous_level_pct(config, old_state)
-        only_brighten = dimmer_on and dimmer_pct >= previous_pct
-
-        if zone.debug_enabled:
-            DEBUG_LOGGER.info(
-                "Zone %s dimmer input: entity=%s level=%s%% increased=%s",
-                zone.zone_name,
-                entity_id,
-                dimmer_pct,
-                only_brighten,
-            )
-
-        await zone.async_apply_zone_level(
-            pct=dimmer_pct,
-            only_brighten=only_brighten,
-            context=context,
+    if zone.debug_enabled:
+        DEBUG_LOGGER.info(
+            "Zone %s dimmer input: entity=%s level=%s%% increased=%s",
+            zone.zone_name,
+            entity_id,
+            dimmer_pct,
+            only_brighten,
         )
+
+    await zone.async_apply_zone_level(
+        pct=dimmer_pct,
+        only_brighten=only_brighten,
+        context=context,
+        source_entity_id=entity_id,
+    )

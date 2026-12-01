@@ -18,8 +18,12 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_DEBUG,
+    CONF_DELAYED_OFF_SECONDS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
+    CONF_TRANSITION_DURATION_SECONDS,
+    DEFAULT_DELAYED_OFF_SECONDS,
     DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+    DEFAULT_TRANSITION_DURATION_SECONDS,
     DOMAIN,
 )
 from .subentries import SUPPORTED_SUBENTRY_FLOWS
@@ -36,6 +40,30 @@ OPTIONS_SCHEMA = probatio.Schema(
                 min=0,
                 max=60,
                 step=1,
+                unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+        probatio.Required(
+            CONF_TRANSITION_DURATION_SECONDS,
+            default=DEFAULT_TRANSITION_DURATION_SECONDS,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=60,
+                step=1,
+                unit_of_measurement="s",
+                mode=selector.NumberSelectorMode.SLIDER,
+            )
+        ),
+        probatio.Required(
+            CONF_DELAYED_OFF_SECONDS,
+            default=DEFAULT_DELAYED_OFF_SECONDS,
+        ): selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=0,
+                max=3600,
+                step=5,
                 unit_of_measurement="s",
                 mode=selector.NumberSelectorMode.SLIDER,
             )
@@ -93,7 +121,7 @@ class ZoneOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Configure debugging and the dimmer off delay for this zone."""
+        """Configure debugging, software transitions, and off delays."""
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
@@ -106,6 +134,13 @@ class ZoneOptionsFlow(OptionsFlow):
                     CONF_DIMMER_OFF_DELAY_SECONDS: self.config_entry.options.get(
                         CONF_DIMMER_OFF_DELAY_SECONDS,
                         DEFAULT_DIMMER_OFF_DELAY_SECONDS,
+                    ),
+                    CONF_TRANSITION_DURATION_SECONDS: self.config_entry.options.get(
+                        CONF_TRANSITION_DURATION_SECONDS,
+                        DEFAULT_TRANSITION_DURATION_SECONDS,
+                    ),
+                    CONF_DELAYED_OFF_SECONDS: self.config_entry.options.get(
+                        CONF_DELAYED_OFF_SECONDS, DEFAULT_DELAYED_OFF_SECONDS
                     ),
                 },
             ),

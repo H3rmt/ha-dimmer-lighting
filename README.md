@@ -34,6 +34,14 @@ In the zone options, **Delay dimmer shutoff after reaching 0%** controls how lon
 dimmers remain on at 0% after a zero/off request. The default is `5` seconds;
 setting it to `0` leaves dimmers on at 0% indefinitely.
 
+Each zone also exposes a **Brightness** number entity. It accepts a 0–100% target
+from dashboards and automations and reports the currently applied zone level
+during a software fade. The **Delayed off** button schedules the zone to turn off
+after its configured delay; new activity cancels that request. The global
+**Software transition duration** option defaults to `0` (immediate changes).
+When enabled, the integration fades the zone in software and reapplies each
+intermediate zone level through every light's configured mapping.
+
 ## Code layout
 
 - `config_flow.py` creates a zone and exposes zone options.
@@ -71,6 +79,8 @@ setting it to `0` leaves dimmers on at 0% indefinitely.
 - [x] Repeatable dimmer, light, button, and switch config subentries
 - [x] Role-specific add/reconfigure forms and config-entry lifecycle
 - [x] Optional per-zone logging for dimmer changes and button events
+- [x] Per-zone brightness target and delayed-off button entities
+- [x] Cancellable software transitions with a zero-second default
 - [x] Switches activate the zone at their configured brightness and synchronize
   with the zone's on/off state
 - [x] Click and double-click set configured levels or toggle the zone off within

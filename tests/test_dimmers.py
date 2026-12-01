@@ -87,7 +87,10 @@ def test_external_dimmer_off_applies_zero_level() -> None:
     )
 
     zone.async_apply_zone_level.assert_awaited_once_with(
-        pct=0.0, only_brighten=False, context=context
+        pct=0.0,
+        only_brighten=False,
+        context=context,
+        source_entity_id="light.a",
     )
 
 
