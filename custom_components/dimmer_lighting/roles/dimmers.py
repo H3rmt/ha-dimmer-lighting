@@ -83,14 +83,14 @@ async def async_handle_dimmer_change(
 
     config = zone.dimmer_by_entity[entity_id]
     dimmer_on = new_state.state == "on"
-    turning_on = old_state is None or old_state.state != "on"
+    previous_pct = previous_level_pct(config, old_state)
+    turning_on = old_state is None or old_state.state != "on" or previous_pct == 0
     if not dimmer_on:
         dimmer_pct = 0.0
     elif turning_on:
         dimmer_pct = config.turn_on_brightness
     else:
         dimmer_pct = dimmer_level_pct(config, new_state)
-    previous_pct = previous_level_pct(config, old_state)
     only_brighten = dimmer_on and (turning_on or dimmer_pct >= previous_pct)
 
     if zone.debug_enabled:

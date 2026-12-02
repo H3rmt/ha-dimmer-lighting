@@ -106,17 +106,18 @@ def test_external_dimmer_off_applies_zero_level() -> None:
         ("on", 70, 55, 30, 54.9, False),
         (None, None, 60, 30, 30, True),
         ("off", None, 93.7, 25, 25, True),
+        ("on", 0, None, 30, 30, True),
     ],
 )
 def test_dimmer_turn_on_uses_configured_brightness(
     old_state_name: str | None,
     old_brightness: float | None,
-    new_brightness: float,
+    new_brightness: float | None,
     turn_on_brightness: float,
     expected_pct: float,
     only_brighten: bool,
 ) -> None:
-    """Off-to-on uses its configured level; on-state moves use reported level."""
+    """Turning on from off or zero uses config; other moves use reported level."""
     config = _config("light.a", turn_on_brightness=turn_on_brightness)
     context = Context()
     zone = SimpleNamespace(
