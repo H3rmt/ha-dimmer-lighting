@@ -37,11 +37,6 @@
     }
   },
   "entity": {
-    "number": {
-      "brightness": {
-        "name": "Brightness"
-      }
-    },
     "button": {
       "fade_off": {
         "name": "Fade off"

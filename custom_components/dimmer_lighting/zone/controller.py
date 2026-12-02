@@ -13,9 +13,10 @@ from collections import deque
 from collections.abc import Awaitable, Iterable
 from dataclasses import dataclass
 
-from homeassistant.components.number import NumberEntity
+from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Context, HomeAssistant, State
+from homeassistant.util.color import value_to_brightness
 
 from ..commands import (
     async_turn_off_entities,
@@ -118,7 +119,7 @@ class ZoneController:
         self._pending_target: _TargetRequest | None = None
         self._target_changed = asyncio.Event()
         self._target_worker: asyncio.Task[None] | None = None
-        self._number_entity: NumberEntity | None = None
+        self._light_entity: LightEntity | None = None
         self.target_pct = self._initial_zone_brightness()
         self.applied_pct = self.target_pct
 
@@ -134,14 +135,20 @@ class ZoneController:
                 return config.turn_on_brightness
         return 0.0
 
-    def register_number_entity(self, entity: NumberEntity) -> None:
-        """Register the exposed zone-level entity for applied-level updates."""
-        self._number_entity = entity
-        entity._attr_native_value = round(self.applied_pct)
-        entity.async_write_ha_state()
+    @property
+    def default_turn_on_brightness(self) -> float:
+        """Configured fallback level for turning the zone on without brightness."""
+        for config in self.dimmer_configs + self.switch_configs:
+            return config.turn_on_brightness
+        return 100.0
+
+    def register_light_entity(self, entity: LightEntity) -> None:
+        """Register the exposed zone light for applied-level updates."""
+        self._light_entity = entity
+        self._publish_applied_level()
 
     def restore_applied_level(self, pct: float) -> None:
-        """Seed the zone level from the number entity's restored value.
+        """Seed the zone level from the restored light state.
 
         Restored data is only a fallback for a restart that happened before
         device states were available: any readable dimmer or switch state
@@ -157,10 +164,17 @@ class ZoneController:
         self.applied_pct = pct
 
     def _publish_applied_level(self) -> None:
-        """Update the number entity after an immediate change or fade step."""
-        if self._number_entity is not None:
-            self._number_entity._attr_native_value = round(self.applied_pct)
-            self._number_entity.async_write_ha_state()
+        """Update the zone light after an immediate change or fade step."""
+        if self._light_entity is not None:
+            is_on = self.applied_pct > 0
+            self._light_entity._attr_is_on = is_on
+            self._light_entity._attr_brightness = (
+                value_to_brightness((1, 100), self.applied_pct) if is_on else None
+            )
+            self._light_entity._attr_color_mode = (
+                ColorMode.BRIGHTNESS if is_on else None
+            )
+            self._light_entity.async_write_ha_state()
 
     def note_external_activity(self, context: Context) -> None:
         """Invalidate delayed actions as soon as a real input event arrives."""

@@ -37,7 +37,7 @@ def make_zone_controller():
         controller._pending_target = None
         controller._target_changed = asyncio.Event()
         controller._target_worker = None
-        controller._number_entity = None
+        controller._light_entity = None
         controller.target_pct = 0
         controller.applied_pct = 0
         controller.lock = asyncio.Lock()

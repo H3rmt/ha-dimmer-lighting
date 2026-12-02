@@ -40,21 +40,23 @@ In the zone options, **Delay dimmer shutoff after reaching 0%** controls how lon
 dimmers remain on at 0% after a zero/off request. The default is `5` seconds;
 setting it to `0` leaves dimmers on at 0% indefinitely.
 
-Each zone also exposes a **Brightness** number entity. It accepts a 0–100% target
-from dashboards and automations and reports the currently applied zone level
-during a software fade. A hold on a configured button and the **Fade off** button
-both start the same sequence: a short configurable dip confirms the request,
-then the zone fades to 0% over the **Fade-off duration** (default `30` seconds).
-The fade uses a quadratic ease-in curve: brightness changes slowly at first and
-accelerates toward off. Only the hold and this button fade; every other
-brightness change — clicks, switches, dimmer moves, and the number entity — is
-instant, and any new input cancels a running fade.
+Each zone exposes a **light entity** for dashboards and automations. Its on/off
+state and brightness represent the zone level; brightness requests are mapped to
+the configured lights, and standard light transitions are supported. Turning it
+on without a brightness uses the first configured dimmer or switch turn-on level,
+or 100% if the zone has neither. A hold on a configured button and the **Fade off**
+button both start the same special sequence: a short configurable dip confirms the
+request, then the zone fades to 0% over the **Fade-off duration** (default `30`
+seconds). The fade uses a quadratic ease-in curve: brightness changes slowly at
+first and accelerates toward off. Only the hold, this button, and explicit light
+transitions fade; other brightness changes — clicks, switches, and dimmer moves —
+are immediate, and any new input cancels a running fade.
 
 ## Architecture
 
 Each config entry is one zone. Setup parses its dimmer, light, button, and
 switch subentries into typed runtime config, creates one `ZoneController`,
-registers state listeners, and adds the zone's **Brightness** and **Fade off**
+registers state listeners, and adds the zone's **Light** and **Fade off**
 entities. Subentry flows prevent reusing an entity across roles, avoiding
 competing input/output commands to the same entity.
 
@@ -70,9 +72,9 @@ entity states, applies the light/dimmer/switch plans, and sends commands through
 The controller keeps both a requested `target_pct` and an `applied_pct`:
 immediate requests update both after applying, while a fade updates the applied
 level one frame at a time. Fade requests are coalesced and revision-checked, so
-a newer input cancels an older fade. The Brightness number reports the applied
-level and can also request a new target. A restored number value is only used as
-a startup fallback when no dimmer or switch state is readable.
+a newer input cancels an older fade. The zone light reports the applied level and
+can also request a new target. Its restored state is only used as a startup
+fallback when no dimmer or switch state is readable.
 
 ## Code layout
 
@@ -89,7 +91,7 @@ a startup fallback when no dimmer or switch state is readable.
   `dimmers.py`, `switches.py`, and `buttons.py` handle their respective inputs;
   `lights.py` plans mapped light actions; `curves.py` calculates brightness
   mappings.
-- `number.py` and `button.py` expose the zone-level Brightness and Fade off
+- `light.py` and `button.py` expose the zone light and Fade off
   entities.
 - `commands.py` is the only module that calls Home Assistant light services.
   `const.py` and `utils.py` hold shared constants and state helpers.

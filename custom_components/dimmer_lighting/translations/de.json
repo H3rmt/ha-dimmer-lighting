@@ -37,11 +37,6 @@
     }
   },
   "entity": {
-    "number": {
-      "brightness": {
-        "name": "Helligkeit"
-      }
-    },
     "button": {
       "fade_off": {
         "name": "Ausblenden"

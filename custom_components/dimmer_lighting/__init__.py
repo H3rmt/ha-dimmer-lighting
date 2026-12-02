@@ -7,7 +7,7 @@ from homeassistant.const import Platform
 from .zone.controller import ZoneController
 from .zone.listeners import async_setup_listeners
 
-PLATFORMS = [Platform.NUMBER, Platform.BUTTON]
+PLATFORMS = [Platform.LIGHT, Platform.BUTTON]
 
 type DimmerLightingConfigEntry = ConfigEntry[ZoneController]
 

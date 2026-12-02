@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from homeassistant.components.light import ColorMode
 from homeassistant.core import Context, State
 
 from custom_components.dimmer_lighting.config import DimmerConfig, SwitchConfig
@@ -211,6 +212,29 @@ def test_restore_ignored_once_the_zone_is_active(make_zone_controller) -> None:
     controller.restore_applied_level(42)
 
     assert controller.target_pct == 7
+
+
+def test_register_light_entity_publishes_on_state_and_brightness(
+    make_zone_controller,
+) -> None:
+    """The virtual light tracks applied zone brightness and off state."""
+    controller = make_zone_controller(applied_pct=50)
+    entity = SimpleNamespace(async_write_ha_state=Mock())
+
+    controller.register_light_entity(entity)
+
+    assert entity._attr_is_on is True
+    assert entity._attr_brightness == 128
+    assert entity._attr_color_mode is ColorMode.BRIGHTNESS
+    entity.async_write_ha_state.assert_called_once_with()
+
+    controller.applied_pct = 0
+    controller._publish_applied_level()
+
+    assert entity._attr_is_on is False
+    assert entity._attr_brightness is None
+    assert entity._attr_color_mode is None
+    assert entity.async_write_ha_state.call_count == 2
 
 
 def test_initial_brightness_uses_dimmer_fallback_when_attribute_is_missing(
