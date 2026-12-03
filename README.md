@@ -50,7 +50,9 @@ request, then the zone fades to 0% over the **Fade-off duration** (default `30`
 seconds). The fade uses a quadratic ease-in curve: brightness changes slowly at
 first and accelerates toward off. Only the hold, this button, and explicit light
 transitions fade; other brightness changes — clicks, switches, and dimmer moves —
-are immediate, and any new input cancels a running fade.
+are immediate. Button and switch inputs cancel a running fade. A dimmer change
+cancels it if the changed level is still present at the fade's next check; a
+change reverted before then does not.
 
 ## Architecture
 
