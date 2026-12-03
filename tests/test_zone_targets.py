@@ -5,25 +5,27 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
-from homeassistant.core import Context
+from homeassistant.core import Context, State
 
+from custom_components.dimmer_lighting.config import DimmerConfig
 from custom_components.dimmer_lighting.zone.controller import ZoneController
 
 
-def _controller(make_zone_controller) -> ZoneController:
+def _controller(make_zone_controller, **overrides) -> ZoneController:
     """Create a controller shell with a real target worker for fade tests."""
-    return make_zone_controller(
-        entry=SimpleNamespace(
+    defaults = {
+        "entry": SimpleNamespace(
             async_create_background_task=lambda hass, coro, name: asyncio.create_task(
                 coro
             )
         ),
-        fade_off_seconds=0.01,
-        dimmer_off_delay_seconds=0,
-        dimmer_entities=[],
-        _async_apply_zone_level_once=AsyncMock(),
-        _publish_applied_level=Mock(),
-    )
+        "fade_off_seconds": 0.01,
+        "dimmer_off_delay_seconds": 0,
+        "dimmer_entities": [],
+        "_async_apply_zone_level_once": AsyncMock(),
+        "_publish_applied_level": Mock(),
+    }
+    return make_zone_controller(**(defaults | overrides))
 
 
 def test_pending_targets_coalesce_to_the_latest_level(make_zone_controller) -> None:
@@ -168,6 +170,81 @@ def test_fade_off_accelerates_with_a_quadratic_curve(make_zone_controller) -> No
     assert asyncio.run(exercise()) == pytest.approx(
         [99, 96, 91, 84, 75, 64, 51, 36, 19, 0]
     )
+
+
+def test_fade_off_continues_when_dimmer_returns_to_last_observed_level(
+    make_zone_controller,
+) -> None:
+    """A temporary dimmer change does not cancel fade-off if reverted by its check."""
+
+    async def exercise() -> None:
+        state = State("light.dimmer", "on", {"brightness": 115})  # 45%
+        controller = _controller(
+            make_zone_controller,
+            dimmer_configs=[DimmerConfig("light.dimmer", 45)],
+            hass=SimpleNamespace(states=SimpleNamespace(get=lambda _entity: state)),
+        )
+        controller.applied_pct = 45
+        controller._async_apply_zone_level_once = AsyncMock()
+        context = Context()
+
+        await controller.async_apply_zone_level(pct=0, context=context, transition=0.01)
+        await asyncio.sleep(0)
+        controller.defer_dimmer_change(
+            "light.dimmer",
+            state,
+            State("light.dimmer", "on", {"brightness": 200}),
+            context,
+        )
+        state = State("light.dimmer", "on", {"brightness": 115})
+        await asyncio.sleep(0.03)
+
+        controller._async_apply_zone_level_once.assert_awaited_once()
+        assert controller.applied_pct == 0
+
+    asyncio.run(exercise())
+
+
+def test_fade_off_applies_external_dimmer_change_after_detecting_it(
+    make_zone_controller,
+) -> None:
+    """A dimmer left at a new level is handled when the fade checks its state."""
+
+    async def exercise() -> None:
+        state = State("light.dimmer", "on", {"brightness": 115})  # 45%
+        controller = _controller(
+            make_zone_controller,
+            dimmer_configs=[DimmerConfig("light.dimmer", 45)],
+            hass=SimpleNamespace(states=SimpleNamespace(get=lambda _entity: state)),
+        )
+        controller.applied_pct = 45
+        context = Context()
+        await controller.async_apply_zone_level(pct=0, context=context, transition=0.01)
+        await asyncio.sleep(0)
+        controller.defer_dimmer_change(
+            "light.dimmer",
+            state,
+            State("light.dimmer", "on", {"brightness": 200}),
+            context,
+        )
+        state = State("light.dimmer", "on", {"brightness": 200})
+
+        with patch(
+            "custom_components.dimmer_lighting.zone.controller.async_handle_dimmer_change",
+            new_callable=AsyncMock,
+        ) as handle_change:
+            await asyncio.sleep(0.03)
+
+        handle_change.assert_awaited_once_with(
+            controller,
+            "light.dimmer",
+            State("light.dimmer", "on", {"brightness": 115}),
+            state,
+            context,
+        )
+        controller._async_apply_zone_level_once.assert_not_awaited()
+
+    asyncio.run(exercise())
 
 
 def test_shortest_fade_still_spans_its_duration(make_zone_controller) -> None:
