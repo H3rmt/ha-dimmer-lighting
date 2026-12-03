@@ -9,6 +9,7 @@ from homeassistant.components.light import ColorMode
 from homeassistant.core import Context, State
 
 from custom_components.dimmer_lighting.config import DimmerConfig, SwitchConfig
+from custom_components.dimmer_lighting.roles.dimmers import DimmerSyncPlan
 from custom_components.dimmer_lighting.zone import controller as controller_module
 
 
@@ -127,6 +128,48 @@ def test_active_zone_brightness_returns_zone_target(make_zone_controller) -> Non
     controller = make_zone_controller(target_pct=42)
 
     assert controller.active_zone_brightness() == 42
+
+
+@pytest.mark.parametrize(
+    ("pct", "expected_plan"),
+    [
+        (30, DimmerSyncPlan(turn_on=("light.dimmer",), turn_on_pct=30)),
+        (0, DimmerSyncPlan()),
+    ],
+)
+def test_dimmer_input_syncs_source_to_active_target_but_keeps_it_off_at_zero(
+    pct: float,
+    expected_plan: DimmerSyncPlan,
+    make_zone_controller,
+) -> None:
+    """An active target corrects the source dimmer; zero leaves it switched off."""
+    dimmer = DimmerConfig("light.dimmer", turn_on_brightness=30)
+    controller = make_zone_controller(
+        dimmer_configs=[dimmer],
+        light_configs=[],
+        switch_configs=[],
+        debug_enabled=False,
+        _entity_states=Mock(
+            return_value={
+                "light.dimmer": State("light.dimmer", "on", {"brightness": 8})
+            }
+        ),
+        mark_internal_context=Mock(),
+        _execute_light_plan=Mock(return_value=[]),
+        _execute_dimmer_plan=Mock(return_value=[]),
+        _execute_switch_plan=Mock(return_value=[]),
+    )
+
+    asyncio.run(
+        controller._async_apply_zone_level_once(
+            pct=pct,
+            only_brighten=False,
+            context=Context(),
+            source_entity_id="light.dimmer",
+        )
+    )
+
+    assert controller._execute_dimmer_plan.call_args.args[0] == expected_plan
 
 
 def test_fade_off_dips_then_fades_to_zero(make_zone_controller) -> None:

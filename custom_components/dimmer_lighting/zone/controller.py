@@ -359,7 +359,7 @@ class ZoneController:
         dimmers_to_sync = [
             config
             for config in self.dimmer_configs
-            if config.entity_id != source_entity_id
+            if pct > 0 or config.entity_id != source_entity_id
         ]
         dimmer_plan = plan_dimmer_sync(
             dimmers_to_sync,
