@@ -11,7 +11,6 @@ from custom_components.dimmer_lighting.config import DimmerConfig
 from custom_components.dimmer_lighting.roles.dimmers import (
     dimmer_level_pct,
     plan_dimmer_sync,
-    previous_level_pct,
     async_handle_dimmer_change,
 )
 
@@ -33,15 +32,6 @@ def test_dimmer_level_uses_reported_brightness_or_configured_fallback() -> None:
         pytest.approx(55, abs=0.5)
     )
     assert dimmer_level_pct(_config("light.a", 35), _state("light.a", "on")) == 35
-
-
-def test_previous_level_is_zero_unless_dimmer_was_on() -> None:
-    """Previous-level decisions use the on level or zero for inactive states."""
-    config = _config("light.a", 25)
-    assert previous_level_pct(config, None) == 0
-    assert previous_level_pct(config, _state("light.a", "off")) == 0
-    assert previous_level_pct(config, _state("light.a", "on", 60)) == pytest.approx(60)
-    assert previous_level_pct(config, _state("light.a", "on")) == 25
 
 
 def test_sync_zero_turns_dimmers_on_at_zero_percent() -> None:
@@ -105,6 +95,7 @@ def test_external_dimmer_off_applies_zero_level() -> None:
         (None, None, 60, 30, 30),
         ("off", None, 93.7, 25, 25),
         ("on", 0, None, 30, 30),
+        ("on", 0, 15, 30, 14.9),
     ],
 )
 def test_dimmer_turn_on_uses_configured_brightness(
@@ -114,7 +105,7 @@ def test_dimmer_turn_on_uses_configured_brightness(
     turn_on_brightness: float,
     expected_pct: float,
 ) -> None:
-    """Turning on from off or zero uses config; other moves use reported level."""
+    """Turning on from off uses config; other moves use reported level."""
     config = _config("light.a", turn_on_brightness=turn_on_brightness)
     context = Context()
     zone = SimpleNamespace(

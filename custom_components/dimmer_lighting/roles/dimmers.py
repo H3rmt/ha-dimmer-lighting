@@ -24,13 +24,6 @@ def dimmer_level_pct(config: DimmerConfig, state: State) -> float:
     return config.turn_on_brightness
 
 
-def previous_level_pct(config: DimmerConfig, state: State | None) -> float:
-    """Prior level of a dimmer for increase-only decisions; 0 when it was not on."""
-    if state is None or state.state != "on":
-        return 0.0
-    return dimmer_level_pct(config, state)
-
-
 @dataclass(frozen=True)
 class DimmerSyncPlan:
     """Dimmer commands that make every zone dimmer show one level."""
@@ -81,8 +74,7 @@ async def async_handle_dimmer_change(
 
     config = zone.dimmer_by_entity[entity_id]
     dimmer_on = new_state.state == "on"
-    previous_pct = previous_level_pct(config, old_state)
-    turning_on = old_state is None or old_state.state != "on" or previous_pct == 0
+    turning_on = old_state is None or old_state.state != "on"
     if not dimmer_on:
         dimmer_pct = 0.0
     elif turning_on:
