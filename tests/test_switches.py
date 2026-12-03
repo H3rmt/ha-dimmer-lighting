@@ -53,14 +53,14 @@ def test_plan_switch_sync_matches_zone_state(
 
 
 @pytest.mark.parametrize(
-    ("new_state", "expected_pct", "only_brighten"),
+    ("new_state", "expected_pct"),
     [
-        ("on", 42, True),
-        ("off", 0, False),
+        ("on", 42),
+        ("off", 0),
     ],
 )
 def test_switch_transition_applies_zone_level(
-    new_state: str, expected_pct: float, only_brighten: bool
+    new_state: str, expected_pct: float
 ) -> None:
     """Turning the switch on sets its level; turning it off sets zone zero."""
     context = Context()
@@ -87,7 +87,6 @@ def test_switch_transition_applies_zone_level(
 
     call_kwargs = {
         "pct": expected_pct,
-        "only_brighten": only_brighten,
         "context": context,
         "source_entity_id": config.entity_id,
     }
@@ -142,7 +141,6 @@ def test_light_entity_switch_forces_its_configured_activation_brightness() -> No
 
     zone.async_apply_zone_level.assert_awaited_once_with(
         pct=42,
-        only_brighten=True,
         context=context,
         force_switch_on_entity_id=config.entity_id,
         source_entity_id=config.entity_id,

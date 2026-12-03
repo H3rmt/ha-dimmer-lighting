@@ -57,8 +57,6 @@ async def async_handle_switch_change(
         return
     if old_state is not None and old_state.state == new_state.state:
         return
-    if zone.is_internal_context(context):
-        return
 
     config = zone.switch_by_entity[entity_id]
     zone_on = new_state.state == "on"
@@ -76,7 +74,6 @@ async def async_handle_switch_change(
     if zone_on:
         await zone.async_apply_zone_level(
             pct=pct,
-            only_brighten=True,
             context=context,
             force_switch_on_entity_id=entity_id,
             source_entity_id=entity_id,
@@ -84,7 +81,6 @@ async def async_handle_switch_change(
     else:
         await zone.async_apply_zone_level(
             pct=pct,
-            only_brighten=False,
             context=context,
             source_entity_id=entity_id,
         )

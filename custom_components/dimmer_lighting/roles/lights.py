@@ -40,7 +40,6 @@ def plan_light_actions(
     states: Mapping[str, State | None],
     zone_pct: float,
     *,
-    only_brighten: bool,
     zone_name: str,
 ) -> list[LightPlanEntry]:
     """Plan one entry per available light for a zone level change.
@@ -79,7 +78,6 @@ def plan_light_actions(
                     state_on=state.state == "on",
                     current_pct=brightness_percent(state),
                     target_pct=target_pct,
-                    only_brighten=only_brighten,
                 ),
                 target_pct=target_pct,
             )
@@ -92,29 +90,20 @@ def decide_light_action(
     state_on: bool,
     current_pct: float | None,
     target_pct: float | None,
-    only_brighten: bool,
 ) -> LightAction:
     """Choose one light's action from the zone policy.
 
     Pure: ``target_pct`` is the mapped output for the current dimmer level
-    (``None`` when the light should be off), and ``only_brighten`` is the
-    increase-only policy for this change.
+    (``None`` when the light should be off).
     """
     if target_pct is None:
-        if state_on and not only_brighten:
+        if state_on:
             return LightAction.TURN_OFF
         return LightAction.SKIP
 
     if not state_on or current_pct is None:
         return LightAction.TURN_ON
 
-    if only_brighten:
-        # increase
-        if target_pct > current_pct + BRIGHTNESS_TOLERANCE_PCT:
-            return LightAction.SET_BRIGHTNESS
-        return LightAction.SKIP
-
-    # decrease
     if abs(target_pct - current_pct) > BRIGHTNESS_TOLERANCE_PCT:
         return LightAction.SET_BRIGHTNESS
     return LightAction.SKIP

@@ -85,7 +85,6 @@ def test_external_dimmer_off_applies_zero_level() -> None:
 
     zone.async_apply_zone_level.assert_awaited_once_with(
         pct=0.0,
-        only_brighten=False,
         context=context,
         source_entity_id="light.a",
     )
@@ -98,15 +97,14 @@ def test_external_dimmer_off_applies_zero_level() -> None:
         "new_brightness",
         "turn_on_brightness",
         "expected_pct",
-        "only_brighten",
     ),
     [
-        ("off", 65, 80, 30, 30, True),
-        ("on", 40, 55, 30, 54.9, True),
-        ("on", 70, 55, 30, 54.9, False),
-        (None, None, 60, 30, 30, True),
-        ("off", None, 93.7, 25, 25, True),
-        ("on", 0, None, 30, 30, True),
+        ("off", 65, 80, 30, 30),
+        ("on", 40, 55, 30, 54.9),
+        ("on", 70, 55, 30, 54.9),
+        (None, None, 60, 30, 30),
+        ("off", None, 93.7, 25, 25),
+        ("on", 0, None, 30, 30),
     ],
 )
 def test_dimmer_turn_on_uses_configured_brightness(
@@ -115,7 +113,6 @@ def test_dimmer_turn_on_uses_configured_brightness(
     new_brightness: float | None,
     turn_on_brightness: float,
     expected_pct: float,
-    only_brighten: bool,
 ) -> None:
     """Turning on from off or zero uses config; other moves use reported level."""
     config = _config("light.a", turn_on_brightness=turn_on_brightness)
@@ -148,7 +145,6 @@ def test_dimmer_turn_on_uses_configured_brightness(
     zone.async_apply_zone_level.assert_awaited_once()
     call = zone.async_apply_zone_level.await_args.kwargs
     assert call["pct"] == pytest.approx(expected_pct, abs=0.1)
-    assert call["only_brighten"] is only_brighten
     assert call["context"] is context
 
 

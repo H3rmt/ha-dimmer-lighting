@@ -78,8 +78,6 @@ async def async_handle_dimmer_change(
     """Interpret a dimmer state change and request the matching zone level."""
     if new_state is None or new_state.state in {"unknown", "unavailable"}:
         return
-    if zone.is_internal_context(context):
-        return
 
     config = zone.dimmer_by_entity[entity_id]
     dimmer_on = new_state.state == "on"
@@ -91,20 +89,17 @@ async def async_handle_dimmer_change(
         dimmer_pct = config.turn_on_brightness
     else:
         dimmer_pct = dimmer_level_pct(config, new_state)
-    only_brighten = dimmer_on and (turning_on or dimmer_pct >= previous_pct)
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s dimmer input: entity=%s zone_target_pct=%s only_brighten=%s",
+            "Zone %s dimmer input: entity=%s zone_target_pct=%s",
             zone.zone_name,
             entity_id,
             dimmer_pct,
-            only_brighten,
         )
 
     await zone.async_apply_zone_level(
         pct=dimmer_pct,
-        only_brighten=only_brighten,
         context=context,
         source_entity_id=entity_id,
     )

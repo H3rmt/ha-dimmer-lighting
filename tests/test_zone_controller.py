@@ -37,9 +37,7 @@ def test_zero_level_application_requests_delayed_shutoff(make_zone_controller) -
     )
     context = Context()
 
-    asyncio.run(
-        controller.async_apply_zone_level(pct=0, only_brighten=False, context=context)
-    )
+    asyncio.run(controller.async_apply_zone_level(pct=0, context=context))
 
     controller.schedule_delayed_dimmer_off.assert_called_once_with(context, revision=1)
 
@@ -163,7 +161,6 @@ def test_dimmer_input_syncs_source_to_active_target_but_keeps_it_off_at_zero(
     asyncio.run(
         controller._async_apply_zone_level_once(
             pct=pct,
-            only_brighten=False,
             context=Context(),
             source_entity_id="light.dimmer",
         )
@@ -337,7 +334,6 @@ def test_zone_level_syncs_switch_on_and_off(
     ) as service_call:
         apply_kwargs = {
             "pct": pct,
-            "only_brighten": False,
             "context": context,
         }
         if force_entity is not None:

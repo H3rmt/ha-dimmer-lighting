@@ -78,7 +78,6 @@ def test_turn_on_uses_requested_brightness_and_transition() -> None:
 
     call = controller.async_apply_zone_level.await_args.kwargs
     assert call["pct"] == pytest.approx(49.8, abs=0.1)
-    assert call["only_brighten"] is False
     assert call["transition"] == 2.5
     assert call["context"] is not None
 
@@ -132,5 +131,4 @@ def test_turn_off_forwards_transition() -> None:
 
     call = controller.async_apply_zone_level.await_args.kwargs
     assert call["pct"] == 0
-    assert call["only_brighten"] is False
     assert call["transition"] == 4

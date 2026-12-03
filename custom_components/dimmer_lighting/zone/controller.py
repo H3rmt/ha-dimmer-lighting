@@ -178,8 +178,6 @@ class ZoneController:
 
     def note_external_activity(self, context: Context) -> None:
         """Invalidate delayed actions as soon as a real input event arrives."""
-        if self.is_internal_context(context):
-            return
         self._target_revision += 1
         self._pending_target = None
         self._target_changed.set()
@@ -189,7 +187,6 @@ class ZoneController:
         self,
         *,
         pct: float,
-        only_brighten: bool,
         context: Context,
         transition: float | None = None,
         force_switch_on_entity_id: str | None = None,
@@ -216,7 +213,6 @@ class ZoneController:
                     return
                 await self._async_apply_zone_level_once(
                     pct=pct,
-                    only_brighten=only_brighten,
                     context=context,
                     force_switch_on_entity_id=force_switch_on_entity_id,
                     source_entity_id=source_entity_id,
@@ -251,12 +247,10 @@ class ZoneController:
         active = self.applied_pct
         await self.async_apply_zone_level(
             pct=max(3.0, active - self.hold_dim_amount),
-            only_brighten=False,
             context=context,
         )
         await self.async_apply_zone_level(
             pct=0.0,
-            only_brighten=False,
             context=context,
             transition=self.fade_off_seconds,
         )
@@ -313,7 +307,6 @@ class ZoneController:
                         break
                     await self._async_apply_zone_level_once(
                         pct=level,
-                        only_brighten=False,
                         context=request.context,
                         force_switch_on_entity_id=request.force_switch_on_entity_id,
                         source_entity_id=request.source_entity_id,
@@ -342,7 +335,6 @@ class ZoneController:
         self,
         *,
         pct: float,
-        only_brighten: bool,
         context: Context,
         force_switch_on_entity_id: str | None = None,
         source_entity_id: str | None = None,
@@ -353,7 +345,6 @@ class ZoneController:
             self.light_configs,
             self._entity_states(config.entity_id for config in self.light_configs),
             pct,
-            only_brighten=only_brighten,
             zone_name=self.zone_name,
         )
         dimmers_to_sync = [
@@ -377,7 +368,6 @@ class ZoneController:
         calls: list[Awaitable] = self._execute_light_plan(
             light_plan,
             zone_pct=pct,
-            only_brighten=only_brighten,
             context=service_context,
         )
         if sync_dimmers:
@@ -390,7 +380,6 @@ class ZoneController:
         plan: list[LightPlanEntry],
         *,
         zone_pct: float,
-        only_brighten: bool,
         context: Context,
     ) -> list[Awaitable]:
         """Send the planned light commands concurrently."""
@@ -399,12 +388,11 @@ class ZoneController:
             if self.debug_enabled:
                 DEBUG_LOGGER.info(
                     "Zone %s light mapping: entity=%s zone_target_pct=%s "
-                    "light_target_pct=%s only_brighten=%s action=%s",
+                    "light_target_pct=%s action=%s",
                     self.zone_name,
                     entry.entity_id,
                     zone_pct,
                     entry.target_pct,
-                    only_brighten,
                     entry.action,
                 )
             if entry.action is LightAction.TURN_OFF:

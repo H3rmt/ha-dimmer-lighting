@@ -93,7 +93,6 @@ class ZoneLight(LightEntity, RestoreEntity):
 
         await self._controller.async_apply_zone_level(
             pct=pct,
-            only_brighten=False,
             context=Context(),
             transition=kwargs.get(ATTR_TRANSITION),
         )
@@ -103,7 +102,6 @@ class ZoneLight(LightEntity, RestoreEntity):
         """Turn the zone off, optionally over the requested transition."""
         await self._controller.async_apply_zone_level(
             pct=0,
-            only_brighten=False,
             context=Context(),
             transition=kwargs.get(ATTR_TRANSITION),
         )

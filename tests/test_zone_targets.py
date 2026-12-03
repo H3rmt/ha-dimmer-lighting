@@ -32,14 +32,10 @@ def test_pending_targets_coalesce_to_the_latest_level(make_zone_controller) -> N
     async def exercise() -> None:
         controller = _controller(make_zone_controller)
         context = Context()
+        await controller.async_apply_zone_level(pct=3, context=context, transition=0.01)
+        await controller.async_apply_zone_level(pct=9, context=context, transition=0.01)
         await controller.async_apply_zone_level(
-            pct=3, only_brighten=False, context=context, transition=0.01
-        )
-        await controller.async_apply_zone_level(
-            pct=9, only_brighten=False, context=context, transition=0.01
-        )
-        await controller.async_apply_zone_level(
-            pct=30, only_brighten=False, context=context, transition=0.01
+            pct=30, context=context, transition=0.01
         )
         await asyncio.sleep(0.05)
 
@@ -58,7 +54,7 @@ def test_external_activity_invalidates_a_pending_fade(make_zone_controller) -> N
         controller.is_internal_context = Mock(return_value=False)
         context = Context()
         await controller.async_apply_zone_level(
-            pct=80, only_brighten=False, context=context, transition=0.01
+            pct=80, context=context, transition=0.01
         )
         controller.note_external_activity(Context())
         await asyncio.sleep(0)
@@ -86,7 +82,6 @@ def test_external_activity_cancels_a_fade_after_its_first_frame(
         context = Context()
         await controller.async_apply_zone_level(
             pct=100,
-            only_brighten=False,
             context=context,
             transition=10,
         )
@@ -108,9 +103,7 @@ def test_normal_zone_level_change_is_immediate(make_zone_controller) -> None:
         controller = _controller(make_zone_controller)
         context = Context()
 
-        await controller.async_apply_zone_level(
-            pct=80, only_brighten=False, context=context
-        )
+        await controller.async_apply_zone_level(pct=80, context=context)
 
         controller._async_apply_zone_level_once.assert_awaited_once()
         assert controller._async_apply_zone_level_once.await_args.kwargs["pct"] == 80
@@ -128,7 +121,6 @@ def test_fade_frames_are_limited_to_one_per_second(make_zone_controller) -> None
 
         await controller.async_apply_zone_level(
             pct=100,
-            only_brighten=False,
             context=context,
             transition=10,
         )
@@ -165,7 +157,6 @@ def test_fade_off_accelerates_with_a_quadratic_curve(make_zone_controller) -> No
         with patch.object(asyncio, "wait_for", skip_frame_delay):
             await controller.async_apply_zone_level(
                 pct=0,
-                only_brighten=False,
                 context=Context(),
                 transition=10,
             )
@@ -189,7 +180,6 @@ def test_shortest_fade_still_spans_its_duration(make_zone_controller) -> None:
 
         await controller.async_apply_zone_level(
             pct=0,
-            only_brighten=False,
             context=context,
             transition=1,
         )

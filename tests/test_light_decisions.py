@@ -13,36 +13,30 @@ from custom_components.dimmer_lighting.roles.lights import (
 
 
 @pytest.mark.parametrize(
-    ("state_on", "current_pct", "target_pct", "only_brighten", "expected"),
+    ("state_on", "current_pct", "target_pct", "expected"),
     [
-        (True, 80, 30, True, LightAction.SKIP),
-        (True, 30, 30, True, LightAction.SKIP),
-        (True, 30, 30.4, True, LightAction.SKIP),
-        (True, 30, 31.1, True, LightAction.SET_BRIGHTNESS),
-        (True, 30, 30.4, False, LightAction.SKIP),
-        (True, 80, 30, False, LightAction.SET_BRIGHTNESS),
-        (False, None, 50, True, LightAction.TURN_ON),
-        (False, None, 50, False, LightAction.TURN_ON),
-        (True, None, 50, True, LightAction.TURN_ON),
-        (True, 40, None, True, LightAction.SKIP),
-        (True, 40, None, False, LightAction.TURN_OFF),
-        (False, None, None, False, LightAction.SKIP),
+        (True, 80, 30, LightAction.SET_BRIGHTNESS),
+        (True, 30, 30, LightAction.SKIP),
+        (True, 30, 30.4, LightAction.SKIP),
+        (True, 30, 31.1, LightAction.SET_BRIGHTNESS),
+        (False, None, 50, LightAction.TURN_ON),
+        (True, None, 50, LightAction.TURN_ON),
+        (True, 40, None, LightAction.TURN_OFF),
+        (False, None, None, LightAction.SKIP),
     ],
 )
 def test_decide_light_action(
     state_on: bool,
     current_pct: float | None,
     target_pct: float | None,
-    only_brighten: bool,
     expected: LightAction,
 ) -> None:
-    """Light actions respect on-state, tolerance, and increase-only policy."""
+    """Light actions respect on-state, tolerance, and mapped target level."""
     assert (
         decide_light_action(
             state_on=state_on,
             current_pct=current_pct,
             target_pct=target_pct,
-            only_brighten=only_brighten,
         )
         is expected
     )
@@ -89,7 +83,6 @@ def test_plan_maps_actions_and_omits_unavailable_lights() -> None:
             "light.unavailable": _state("light.unavailable", "unavailable"),
         },
         30,
-        only_brighten=False,
         zone_name="Test",
     )
 

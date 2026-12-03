@@ -40,8 +40,6 @@ async def async_handle_button_event(
     context: Context,
 ) -> None:
     """Choose and apply the configured action for a button event."""
-    if zone.is_internal_context(context):
-        return
     if not zone.dimmer_configs and not zone.switch_configs:
         _LOGGER.warning(
             "Zone %s received %s from %s but has no configured dimmers or switches",
@@ -77,6 +75,5 @@ async def async_handle_button_event(
 
     await zone.async_apply_zone_level(
         pct=0.0 if turn_off else target_pct,
-        only_brighten=not turn_off,
         context=context,
     )
