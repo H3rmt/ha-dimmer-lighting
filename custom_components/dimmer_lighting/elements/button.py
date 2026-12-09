@@ -8,8 +8,8 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DimmerLightingConfigEntry
-from .zone.controller import ZoneController
+from .. import DimmerLightingConfigEntry
+from ..zone.controller import ZoneController
 
 
 async def async_setup_entry(
@@ -40,4 +40,6 @@ class FadeOffButton(ButtonEntity):
 
     async def async_press(self) -> None:
         """Start the dip-and-fade sequence using the configured duration."""
-        await self._controller.async_fade_off(Context())
+        await self._controller.fade_off(
+            context=Context(), source_entity_id=self.entity_id
+        )

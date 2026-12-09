@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class DimmerSyncPlan:
+class DimmerPlanEntry:
     entity_id: str
     target_pct: float | None = None
 
@@ -25,12 +25,18 @@ class DimmerSyncPlan:
 def plan_dimmer_sync(
     zone_pct: float,
     dimmer_configs: Sequence[DimmerConfig],
-) -> list[DimmerSyncPlan]:
+    *,
+    source_entity_id: str | None = None,
+) -> list[DimmerPlanEntry]:
     """Plan the commands that synchronize the zone's dimmers to one level."""
 
     plan = []
     for config in dimmer_configs:
-        plan.append(DimmerSyncPlan(entity_id=config.entity_id, target_pct=zone_pct))
+        # Dont turn off source dimmer
+        if config.entity_id is not source_entity_id:
+            plan.append(
+                DimmerPlanEntry(entity_id=config.entity_id, target_pct=zone_pct)
+            )
 
     return plan
 
@@ -38,7 +44,7 @@ def plan_dimmer_sync(
 async def handle_dimmer_change(
     zone: ZoneController,
     entity_id: str,
-    old_state: State,
+    old_state: State | None,
     new_state: State,
     context: Context,
 ) -> None:

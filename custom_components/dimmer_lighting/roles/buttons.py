@@ -6,9 +6,8 @@ from typing import TYPE_CHECKING
 
 from homeassistant.core import Context
 
-from custom_components.dimmer_lighting.utils import compare_brightness
-
 from ..const import DEBUG_LOGGER
+from ..utils import compare_brightness
 
 if TYPE_CHECKING:
     from ..zone.controller import ZoneController
@@ -32,7 +31,7 @@ async def handle_button_event(
         )
 
     if event_type == config.hold_event_type:
-        await zone.fade_off(context)
+        await zone.fade_off(context=context, source_entity_id=entity_id)
         return
 
     if event_type == config.click_event_type:
@@ -43,6 +42,5 @@ async def handle_button_event(
     # zone.target_pct < target_pct
     turn_up = compare_brightness(zone.target_pct, target_pct) == -1
     await zone.apply_zone_level(
-        pct=target_pct if turn_up else 0.0,
-        context=context,
+        pct=target_pct if turn_up else 0.0, context=context, source_entity_id=entity_id
     )

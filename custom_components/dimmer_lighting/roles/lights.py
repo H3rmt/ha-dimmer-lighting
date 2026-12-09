@@ -11,6 +11,7 @@ from .curves import calculate_light_brightness_pct
 
 _LOGGER = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class LightPlanEntry:
     entity_id: str

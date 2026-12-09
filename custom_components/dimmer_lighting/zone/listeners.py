@@ -102,7 +102,7 @@ def async_setup_listeners(
             event_type = new_state.attributes.get("event_type")
             entity_id = event.data["entity_id"]
             button = controller.buttons_by_entity[entity_id]
-            if not isinstance(event_type, str) or not event_type in (
+            if not isinstance(event_type, str) or event_type not in (
                 button.click_event_type,
                 button.double_click_event_type,
                 button.hold_event_type,

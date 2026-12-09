@@ -18,8 +18,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util.color import brightness_to_value, value_to_brightness
 
-from . import DimmerLightingConfigEntry
-from .zone.controller import ZoneController
+from .. import DimmerLightingConfigEntry
+from ..zone.controller import ZoneController
 
 
 async def async_setup_entry(
@@ -72,6 +72,8 @@ class ZoneLight(LightEntity, RestoreEntity):
                 self._controller.restore_applied_level(pct)
             elif last_state.state == "off":
                 self._controller.restore_applied_level(0)
+        else:
+            self._controller.restore_applied_level(None)
         self._controller.register_light_entity(self)
 
     @override
@@ -85,20 +87,16 @@ class ZoneLight(LightEntity, RestoreEntity):
             pct = (
                 brightness_to_value((1, 100), int(brightness)) if brightness > 0 else 0
             )
-        elif self._controller.target_pct > 0:
-            pct = self._controller.target_pct
         else:
             pct = self._controller.default_turn_on_brightness
 
-        await self._controller.async_apply_zone_level(
-            pct=pct,
-            context=Context(),
+        await self._controller.apply_zone_level(
+            pct=pct, context=Context(), source_entity_id=self.entity_id
         )
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the zone off, optionally over the requested transition."""
-        await self._controller.async_apply_zone_level(
-            pct=0,
-            context=Context(),
+        await self._controller.apply_zone_level(
+            0.0, context=Context(), source_entity_id=self.entity_id
         )
