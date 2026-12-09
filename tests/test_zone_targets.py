@@ -43,7 +43,13 @@ def test_fade_off_dips_then_fades_to_zero(make_zone_controller) -> None:
             await task
 
         assert controller.zone_brightness == 0
-        assert sleep.await_count == 4
+        assert [call.args[0] for call in sleep.await_args_list] == [
+            0.5,
+            0.5,
+            0.5,
+            0.5,
+            1.5,
+        ]
 
     asyncio.run(exercise())
 
