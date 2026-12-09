@@ -8,8 +8,8 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .. import DimmerLightingConfigEntry
-from ..zone.controller import ZoneController
+from . import DimmerLightingConfigEntry
+from .zone.controller import ZoneController
 
 
 async def async_setup_entry(

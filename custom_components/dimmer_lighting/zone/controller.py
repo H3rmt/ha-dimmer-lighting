@@ -31,7 +31,7 @@ from ..const import (
     SUBENTRY_LIGHT,
     SUBENTRY_SWITCH,
 )
-from ..roles.dimmers import plan_dimmer_sync
+from ..roles.dimmers import DimmerPlanEntry, plan_dimmer_sync
 from ..roles.lights import (
     calculate_light_brightness_pct,
     plan_light_actions,
@@ -107,8 +107,7 @@ class ZoneController:
             config.entity_id: config for config in self.switch_configs
         }
 
-        self.target_pct = 0.0
-        self.applied_pct = 0.0
+        self.zone_brightness = 0.0
         self.set_zone_level_lock = asyncio.Lock()
 
         self._internal_contexts: deque[str] = deque()
@@ -135,11 +134,10 @@ class ZoneController:
             pct = self._initial_zone_brightness()
         else:
             DEBUG_LOGGER.info(
-                "[%s] restored from light entity: %d%%", self.zone_name, round(pct, 0)
+                "[%s] restored from light entity: %.0f%%", self.zone_name, pct
             )
 
-        self.target_pct = pct
-        self.applied_pct = pct
+        self.zone_brightness = pct
 
     def _initial_zone_brightness(self) -> float:
         """Start from the first configured dimmer or on switch, if available."""
@@ -149,7 +147,7 @@ class ZoneController:
                 perc = brightness_percent(state)
                 if perc is not None:
                     DEBUG_LOGGER.info(
-                        "[%s] restored from %s: %d%%",
+                        "[%s] restored from %s: %.1f%%",
                         self.zone_name,
                         config.entity_id,
                         perc,
@@ -180,10 +178,10 @@ class ZoneController:
     def _publish_applied_level(self) -> None:
         """Update the zone light after an immediate change or fade step."""
         if self._light_entity is not None:
-            is_on = self.applied_pct > 0
+            is_on = self.zone_brightness > 0
             self._light_entity._attr_is_on = is_on
             self._light_entity._attr_brightness = (
-                value_to_brightness((1, 100), self.applied_pct) if is_on else None
+                value_to_brightness((1, 100), self.zone_brightness) if is_on else None
             )
             self._light_entity._attr_color_mode = (
                 ColorMode.BRIGHTNESS if is_on else None
@@ -209,26 +207,26 @@ class ZoneController:
             )
             self._publish_applied_level()
 
-            if pct == 0 and self.dimmer_off_delay_seconds > 0:
-                if len(self.dimmer_configs) == 0:
-                    return
+            if (
+                pct == 0
+                and self.dimmer_off_delay_seconds > 0
+                and source_entity_id is not None
+                and source_entity_id in self.dimmer_by_entity
+            ):
                 self._pending_dimmer_off_task = self.entry.async_create_background_task(
                     self.hass,
                     self._async_delayed_dimmer_off(
-                        self.dimmer_off_delay_seconds,
                         context,
+                        source_entity_id,
                     ),
                     f"{self.zone_name} delayed dimmer off",
                 )
 
     async def fade_off(self, *, context: Context, source_entity_id: str) -> None:
         """Acknowledge with a dip, then fade the zone continuously to off."""
-        # A repeat hold during an in-progress fade-off sees target_pct already
-        # at 0; acknowledge from the level actually applied to the lights so
-        # the dip starts from real brightness instead of jumping straight to 3%.
-        active = self.applied_pct
+        self._cancel_fade_off()
         await self.apply_zone_level(
-            pct=max(3.0, active - self.hold_dim_amount),
+            pct=max(3.0, self.zone_brightness - self.hold_dim_amount),
             context=context,
             source_entity_id=source_entity_id,
         )
@@ -241,14 +239,14 @@ class ZoneController:
         )
 
     async def _async_fade_off(self, *, context: Context):
-        last_target = self.applied_pct
+        last_target = self.zone_brightness
         for second in range(self.fade_off_seconds):
             await asyncio.sleep(1)
-            if compare_brightness(self.applied_pct, last_target) == 0:
+            if compare_brightness(self.zone_brightness, last_target) != 0:
                 DEBUG_LOGGER.info(
                     "[%s] FADE OFF STOPPED: %s != %s",
                     self.zone_name,
-                    self.applied_pct,
+                    self.zone_brightness,
                     last_target,
                 )
                 return
@@ -291,19 +289,22 @@ class ZoneController:
         calls += self.executor.execute_dimmer_plan(dimmer_plan, context=service_context)
         calls += self.executor.execute_switch_plan(switch_plan, context=service_context)
         await asyncio.gather(*calls)
-        self.applied_pct = pct
+        self.zone_brightness = pct
 
     async def _async_delayed_dimmer_off(
-        self,
-        delay_seconds: float,
-        context: Context,
+        self, context: Context, dimmer_entity_id: str
     ) -> None:
         """Turn off dimmers still on at zero after the configured delay."""
-        await asyncio.sleep(delay_seconds)
+        await asyncio.sleep(self.dimmer_off_delay_seconds)
         # in case it wasnt cancled in time
-        if self.target_pct != 0:
+        if self.zone_brightness != 0:
             return
-        await self.apply_zone_level(0, context=context, source_entity_id=None)
+        await asyncio.gather(
+            *self.executor.execute_dimmer_plan(
+                [DimmerPlanEntry(entity_id=dimmer_entity_id, target_pct=None)],
+                context=context,
+            )
+        )
 
     def shutdown(self) -> None:
         """Cancel zone timers and the target worker during entry unload."""

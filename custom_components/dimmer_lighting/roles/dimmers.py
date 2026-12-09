@@ -33,7 +33,7 @@ def plan_dimmer_sync(
     plan = []
     for config in dimmer_configs:
         # Dont turn off source dimmer
-        if config.entity_id is not source_entity_id:
+        if config.entity_id != source_entity_id:
             plan.append(
                 DimmerPlanEntry(entity_id=config.entity_id, target_pct=zone_pct)
             )
@@ -58,7 +58,9 @@ async def handle_dimmer_change(
     elif turning_on:
         dimmer_pct = config.turn_on_brightness
     else:
-        dimmer_pct = brightness_percent(new_state) or 0
+        dimmer_pct = brightness_percent(new_state)
+        if dimmer_pct is None:
+            dimmer_pct = config.turn_on_brightness
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(

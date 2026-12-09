@@ -18,8 +18,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util.color import brightness_to_value, value_to_brightness
 
-from .. import DimmerLightingConfigEntry
-from ..zone.controller import ZoneController
+from . import DimmerLightingConfigEntry
+from .zone.controller import ZoneController
 
 
 async def async_setup_entry(
@@ -48,9 +48,9 @@ class ZoneLight(LightEntity, RestoreEntity):
             name=entry.title,
             manufacturer="Dimmer Lighting",
         )
-        self._attr_is_on = controller.applied_pct > 0
+        self._attr_is_on = controller.zone_brightness > 0
         self._attr_brightness = (
-            value_to_brightness((1, 100), controller.applied_pct)
+            value_to_brightness((1, 100), controller.zone_brightness)
             if self._attr_is_on
             else None
         )
