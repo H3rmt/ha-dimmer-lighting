@@ -2,76 +2,45 @@
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
 from homeassistant.core import Context
 
-from ..config import ButtonConfig
-from ..const import BRIGHTNESS_TOLERANCE_PCT, DEBUG_LOGGER
+from ..const import DEBUG_LOGGER
+from ..utils import compare_brightness
 
 if TYPE_CHECKING:
     from ..zone.controller import ZoneController
 
-_LOGGER = logging.getLogger(__name__)
 
-
-def should_turn_zone_off(
-    active_brightnesses_pct: float, target_brightness_pct: float
-) -> bool:
-    """Toggle off when any active dimmer is at or above target minus 1%."""
-    return active_brightnesses_pct >= (target_brightness_pct - BRIGHTNESS_TOLERANCE_PCT)
-
-
-def is_recognized_event(button: ButtonConfig, event_type: str) -> bool:
-    """Check the event against this button's configured event names."""
-    return event_type in (
-        button.click_event_type,
-        button.double_click_event_type,
-        button.hold_event_type,
-    )
-
-
-async def async_handle_button_event(
+async def handle_button_event(
     zone: ZoneController,
-    button: ButtonConfig,
-    button_entity: str,
+    entity_id: str,
     event_type: str,
     context: Context,
 ) -> None:
     """Choose and apply the configured action for a button event."""
-    if not zone.dimmer_configs and not zone.switch_configs:
-        _LOGGER.warning(
-            "Zone %s received %s from %s but has no configured dimmers or switches",
-            zone.zone_name,
-            event_type,
-            button_entity,
-        )
-        return
+    config = zone.buttons_by_entity[entity_id]
 
-    if event_type == button.hold_event_type:
-        await zone.async_fade_off(context)
-        return
-
-    if event_type == button.click_event_type:
-        target_pct = button.click_brightness
-    else:
-        target_pct = button.double_click_brightness
-
-    turn_off = should_turn_zone_off(zone.target_pct, target_pct)
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s button decision: button=%s button_target_pct=%s "
-            "current_zone_target_pct=%s toggle_margin_pct=%s action=%s",
+            "[%s] BUTTON INPUT: entity=%s event=%s",
             zone.zone_name,
-            button_entity,
-            target_pct,
-            zone.target_pct,
-            BRIGHTNESS_TOLERANCE_PCT,
-            "turn_off" if turn_off else "set_brightness",
+            entity_id,
+            event_type,
         )
 
-    await zone.async_apply_zone_level(
-        pct=0.0 if turn_off else target_pct,
-        context=context,
+    if event_type == config.hold_event_type:
+        await zone.fade_off(context=context, source_entity_id=entity_id)
+        return
+
+    if event_type == config.click_event_type:
+        target_pct = config.click_brightness
+    else:
+        target_pct = config.double_click_brightness
+
+    # zone.target_pct < target_pct
+    turn_up = compare_brightness(zone.zone_brightness, target_pct) == -1
+    await zone.apply_zone_level(
+        pct=target_pct if turn_up else 0.0, context=context, source_entity_id=entity_id
     )

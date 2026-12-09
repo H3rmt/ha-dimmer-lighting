@@ -3,42 +3,24 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
-
-from homeassistant.core import State
 
 from ..config import LightConfig
-from ..const import BRIGHTNESS_TOLERANCE_PCT
-from ..utils import brightness_percent
 from .curves import calculate_light_brightness_pct
 
 _LOGGER = logging.getLogger(__name__)
 
 
-class LightAction(StrEnum):
-    """What should be done to one light for a zone level change."""
-
-    SKIP = "skip"
-    TURN_OFF = "turn_off"
-    TURN_ON = "turn_on"
-    SET_BRIGHTNESS = "set_brightness"
-
-
 @dataclass(frozen=True)
 class LightPlanEntry:
-    """The decision for one light for one zone level change."""
-
     entity_id: str
-    action: LightAction
     target_pct: float | None = None
 
 
 def plan_light_actions(
-    light_configs: Sequence[LightConfig],
-    states: Mapping[str, State | None],
     zone_pct: float,
+    light_configs: Sequence[LightConfig],
     *,
     zone_name: str,
 ) -> list[LightPlanEntry]:
@@ -50,9 +32,6 @@ def plan_light_actions(
     """
     plan = []
     for config in light_configs:
-        state = states.get(config.entity_id)
-        if state is None or state.state in {"unknown", "unavailable"}:
-            continue
         try:
             target_pct = calculate_light_brightness_pct(
                 zone_pct,
@@ -61,6 +40,12 @@ def plan_light_actions(
                 curve=config.curve,
                 brightness_min_pct=config.brightness_min,
                 brightness_max_pct=config.brightness_max,
+            )
+            plan.append(
+                LightPlanEntry(
+                    entity_id=config.entity_id,
+                    target_pct=target_pct,
+                )
             )
         except ValueError:
             _LOGGER.exception(
@@ -71,39 +56,4 @@ def plan_light_actions(
             )
             continue
 
-        plan.append(
-            LightPlanEntry(
-                entity_id=config.entity_id,
-                action=decide_light_action(
-                    state_on=state.state == "on",
-                    current_pct=brightness_percent(state),
-                    target_pct=target_pct,
-                ),
-                target_pct=target_pct,
-            )
-        )
     return plan
-
-
-def decide_light_action(
-    *,
-    state_on: bool,
-    current_pct: float | None,
-    target_pct: float | None,
-) -> LightAction:
-    """Choose one light's action from the zone policy.
-
-    Pure: ``target_pct`` is the mapped output for the current dimmer level
-    (``None`` when the light should be off).
-    """
-    if target_pct is None:
-        if state_on:
-            return LightAction.TURN_OFF
-        return LightAction.SKIP
-
-    if not state_on or current_pct is None:
-        return LightAction.TURN_ON
-
-    if abs(target_pct - current_pct) > BRIGHTNESS_TOLERANCE_PCT:
-        return LightAction.SET_BRIGHTNESS
-    return LightAction.SKIP

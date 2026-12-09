@@ -40,7 +40,7 @@ DEFAULT_HOLD_EVENT_TYPE = "hold"
 DEFAULT_CLICK_BRIGHTNESS = 30
 DEFAULT_DOUBLE_CLICK_BRIGHTNESS = 80
 
-BRIGHTNESS_TOLERANCE_PCT = 1.0
+BRIGHTNESS_TOLERANCE_PCT = 1.1
 
 DEBUG_LOGGER = logging.getLogger("custom_components.dimmer_lighting.debug")
 # Every call site is gated by the zone's debug option. Set an explicit level so

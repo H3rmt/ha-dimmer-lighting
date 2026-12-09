@@ -1,0 +1,179 @@
+import logging
+from collections.abc import Awaitable
+
+from homeassistant.core import Context, HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+
+from ..const import DEBUG_LOGGER
+from ..roles.dimmers import DimmerPlanEntry
+from ..roles.lights import LightPlanEntry
+from ..roles.switches import SwitchPlanEntry
+
+
+class Executor:
+    def __init__(
+        self, debug_enabled: bool, zone_name: str, hass: HomeAssistant
+    ) -> None:
+        self.debug_enabled = debug_enabled
+        self.zone_name = zone_name
+        self.hass = hass
+
+    def execute_light_plan(
+        self,
+        plan: list[LightPlanEntry],
+        *,
+        context: Context,
+    ) -> list[Awaitable]:
+        """Send the planned light commands concurrently."""
+        calls: list[Awaitable] = []
+        for entry in plan:
+            if self.debug_enabled:
+                DEBUG_LOGGER.info(
+                    "[%s] APPLY LIGHT: entity=%s target=%",
+                    self.zone_name,
+                    entry.entity_id,
+                    entry.target_pct,
+                )
+            if entry.target_pct is None:
+                calls.append(
+                    _async_turn_off_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+            else:
+                calls.append(
+                    _async_turn_on_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        entry.target_pct,
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+        return calls
+
+    def execute_dimmer_plan(
+        self, plan: list[DimmerPlanEntry], *, context: Context
+    ) -> list[Awaitable]:
+        """Send the planned dimmer synchronization commands."""
+        calls: list[Awaitable] = []
+        for entry in plan:
+            if self.debug_enabled:
+                DEBUG_LOGGER.info(
+                    "[%s] APPLY DIMMER: entity=%s target=%s",
+                    self.zone_name,
+                    entry.entity_id,
+                    entry.target_pct,
+                )
+            if entry.target_pct is None:
+                calls.append(
+                    _async_turn_off_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+            else:
+                calls.append(
+                    _async_turn_on_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        entry.target_pct,
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+        return calls
+
+    def execute_switch_plan(
+        self, plan: list[SwitchPlanEntry], *, context: Context
+    ) -> list[Awaitable]:
+        """Send light-service commands for the configured switch lights."""
+        calls: list[Awaitable] = []
+        for entry in plan:
+            if self.debug_enabled:
+                DEBUG_LOGGER.info(
+                    "[%s] APPLY SWITCH: entity=%s on=%s",
+                    self.zone_name,
+                    entry.entity_id,
+                    entry.on,
+                )
+            if entry.on:
+                calls.append(
+                    _async_turn_on_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        100.0,
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+            else:
+                calls.append(
+                    _async_turn_off_entities(
+                        self.hass,
+                        [entry.entity_id],
+                        zone_name=self.zone_name,
+                        context=context,
+                    )
+                )
+        return calls
+
+    # TODO only update changed states
+    # def _entity_states(self, entity_ids: Iterable[str]) -> dict[str, State | None]:
+    #    """Snapshot the current states of the given entities."""
+    #    return {entity_id: self.hass.states.get(entity_id) for entity_id in entity_ids}
+
+
+_LOGGER = logging.getLogger(__name__)
+
+
+async def _async_turn_on_entities(
+    hass: HomeAssistant,
+    entity_ids: list[str],
+    brightness_pct: float,
+    *,
+    zone_name: str,
+    blocking: bool = True,
+    context: Context,
+) -> None:
+    """Call ``light.turn_on`` for one or more entities."""
+    service_data: dict[str, object] = {
+        "entity_id": entity_ids,
+        "brightness_pct": brightness_pct,
+    }
+    try:
+        await hass.services.async_call(
+            "light", "turn_on", service_data, blocking=blocking, context=context
+        )
+    except HomeAssistantError:
+        _LOGGER.exception(
+            "Zone %s failed to set light brightness: entities=%s target_pct=%s",
+            zone_name,
+            entity_ids,
+            brightness_pct,
+        )
+
+
+async def _async_turn_off_entities(
+    hass: HomeAssistant,
+    entity_ids: list[str],
+    *,
+    zone_name: str,
+    blocking: bool = True,
+    context: Context,
+) -> None:
+    """Call ``light.turn_off`` for one or more entities."""
+    service_data: dict[str, object] = {"entity_id": entity_ids}
+    try:
+        await hass.services.async_call(
+            "light", "turn_off", service_data, blocking=blocking, context=context
+        )
+    except HomeAssistantError:
+        _LOGGER.exception(
+            "Zone %s failed to turn lights off: entities=%s", zone_name, entity_ids
+        )

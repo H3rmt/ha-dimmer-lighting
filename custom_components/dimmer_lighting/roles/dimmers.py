@@ -2,75 +2,53 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from homeassistant.core import Context, State
 
 from ..config import DimmerConfig
-from ..const import BRIGHTNESS_TOLERANCE_PCT, DEBUG_LOGGER
+from ..const import DEBUG_LOGGER
 from ..utils import brightness_percent
 
 if TYPE_CHECKING:
     from ..zone.controller import ZoneController
 
 
-def dimmer_level_pct(config: DimmerConfig, state: State) -> float:
-    """Current level of an on dimmer, using configured turn-on brightness if absent."""
-    pct = brightness_percent(state)
-    if pct is not None:
-        return pct
-    return config.turn_on_brightness
-
-
 @dataclass(frozen=True)
-class DimmerSyncPlan:
-    """Dimmer commands that make every zone dimmer show one level."""
-
-    turn_on: tuple[str, ...] = ()
-    turn_on_pct: float = 0.0
+class DimmerPlanEntry:
+    entity_id: str
+    target_pct: float | None = None
 
 
 def plan_dimmer_sync(
+    zone_pct: float,
     dimmer_configs: Sequence[DimmerConfig],
-    states: Mapping[str, State | None],
-    target_pct: float,
-) -> DimmerSyncPlan:
-    """Plan the commands that synchronize the zone's dimmers to one level.
+    *,
+    source_entity_id: str | None = None,
+) -> list[DimmerPlanEntry]:
+    """Plan the commands that synchronize the zone's dimmers to one level."""
 
-    Pure. A target of zero keeps each available dimmer on at minimum brightness.
-    """
-    turn_on = tuple(
-        config.entity_id
-        for config in dimmer_configs
-        if _needs_sync(states.get(config.entity_id), target_pct)
-    )
-    return DimmerSyncPlan(turn_on=turn_on, turn_on_pct=target_pct)
+    plan = []
+    for config in dimmer_configs:
+        # Dont turn off source dimmer
+        if config.entity_id != source_entity_id:
+            plan.append(
+                DimmerPlanEntry(entity_id=config.entity_id, target_pct=zone_pct)
+            )
 
-
-def _needs_sync(state: State | None, target_pct: float) -> bool:
-    """Return whether one dimmer must be commanded to reach the target level."""
-    if state is None or state.state in {"unknown", "unavailable"}:
-        return False
-    current_pct = brightness_percent(state)
-    return (
-        state.state != "on"
-        or current_pct is None
-        or abs(current_pct - target_pct) > BRIGHTNESS_TOLERANCE_PCT
-    )
+    return plan
 
 
-async def async_handle_dimmer_change(
+async def handle_dimmer_change(
     zone: ZoneController,
     entity_id: str,
     old_state: State | None,
-    new_state: State | None,
+    new_state: State,
     context: Context,
 ) -> None:
     """Interpret a dimmer state change and request the matching zone level."""
-    if new_state is None or new_state.state in {"unknown", "unavailable"}:
-        return
 
     config = zone.dimmer_by_entity[entity_id]
     dimmer_on = new_state.state == "on"
@@ -80,17 +58,20 @@ async def async_handle_dimmer_change(
     elif turning_on:
         dimmer_pct = config.turn_on_brightness
     else:
-        dimmer_pct = dimmer_level_pct(config, new_state)
+        dimmer_pct = brightness_percent(new_state)
+        if dimmer_pct is None:
+            dimmer_pct = config.turn_on_brightness
 
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
-            "Zone %s dimmer input: entity=%s zone_target_pct=%s",
+            "[%s] DIMMER INPUT: entity=%s state=%s pct=%s",
             zone.zone_name,
             entity_id,
+            new_state.state,
             dimmer_pct,
         )
 
-    await zone.async_apply_zone_level(
+    await zone.apply_zone_level(
         pct=dimmer_pct,
         context=context,
         source_entity_id=entity_id,
