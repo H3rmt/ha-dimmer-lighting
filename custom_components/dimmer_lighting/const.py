@@ -4,6 +4,7 @@ import logging
 
 DOMAIN = "dimmer_lighting"
 CONF_DEBUG = "debug"
+CONF_DEBUG_IGNORED_EVENTS = "debug_ignored_events"
 CONF_DIMMER_OFF_DELAY_SECONDS = "dimmer_off_delay_seconds"
 CONF_FADE_OFF_SECONDS = "fade_off_seconds"
 CONF_HOLD_DIM_AMOUNT = "hold_dim_amount"

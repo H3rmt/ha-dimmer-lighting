@@ -23,12 +23,14 @@
         "description": "Konfiguriere Diagnoseprotokollierung, die Dauer der Überblendung beim Ausschalten und Ausschaltverzögerungen für diese Zone.",
         "data": {
           "debug": "Debugging aktivieren",
+          "debug_ignored_events": "Ignorierte Ereignisse protokollieren",
           "dimmer_off_delay_seconds": "Ausschalten der Dimmer nach Erreichen von 0 % verzögern",
           "fade_off_seconds": "Dauer der Überblendung beim Ausschalten",
           "hold_dim_amount": "Absenkung zur Bestätigung beim Gedrückthalten"
         },
         "data_description": {
           "debug": "Protokolliert Zustandsänderungen der Dimmer und Tasterereignisse für diese Zone im Home-Assistant-Protokoll.",
+          "debug_ignored_events": "Protokolliert von Listenern verworfene Ereignisse, z. B. interne Service-Aufrufe, nicht verfügbare Zustände, unveränderte Schalterzustände und unbekannte Tasterereignisse.",
           "dimmer_off_delay_seconds": "Warte diese Anzahl Sekunden, bevor Dimmer nach einer 0-%- oder Ausschaltanforderung ausgeschaltet werden. Bei 0 bleiben die Dimmer dauerhaft auf 0 % eingeschaltet.",
           "fade_off_seconds": "Blendet die Zone nach der Absenkung zur Bestätigung über diese Zeitdauer aus. Die Überblendung beginnt sanft und beschleunigt bis zum Ausschalten. Nur das Gedrückthalten und die Taste „Ausblenden“ überblenden; jede andere Helligkeitsänderung erfolgt sofort, und neue Aktivität bricht eine laufende Überblendung ab.",
           "hold_dim_amount": "Senkt die Zone kurz um diesen Prozentwert ab, um das Gedrückthalten zu bestätigen."

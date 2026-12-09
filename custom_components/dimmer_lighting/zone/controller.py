@@ -19,6 +19,7 @@ from homeassistant.util.color import value_to_brightness
 from ..config import ButtonConfig, DimmerConfig, LightConfig, SwitchConfig
 from ..const import (
     CONF_DEBUG,
+    CONF_DEBUG_IGNORED_EVENTS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
     CONF_FADE_OFF_SECONDS,
     CONF_HOLD_DIM_AMOUNT,
@@ -64,6 +65,7 @@ class ZoneController:
 
         # --- config options
         self.debug_enabled = entry.options.get(CONF_DEBUG, False)
+        self.debug_ignored_events = entry.options.get(CONF_DEBUG_IGNORED_EVENTS, False)
         self.dimmer_off_delay_seconds = entry.options.get(
             CONF_DIMMER_OFF_DELAY_SECONDS, DEFAULT_DIMMER_OFF_DELAY_SECONDS
         )
@@ -109,6 +111,7 @@ class ZoneController:
 
         self.zone_brightness = 0.0
         self.set_zone_level_lock = asyncio.Lock()
+        self._apply_revision = 0
 
         self._internal_contexts: deque[str] = deque()
         self._internal_context_ids: set[str] = set()
@@ -198,7 +201,11 @@ class ZoneController:
         # TODO: some day implement something that only applies the last call to this
         """Set the zone target and reconcile it."""
         target_pct = min(100.0, max(0.0, float(pct)))
+        self._apply_revision += 1
+        revision = self._apply_revision
         async with self.set_zone_level_lock:
+            if revision != self._apply_revision:
+                return
             self._cancel_dimmer_off()
             await self._async_apply_zone_level(
                 target_pct,

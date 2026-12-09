@@ -17,6 +17,34 @@ from ..roles.switches import handle_switch_change
 from .controller import ZoneController
 
 
+def _log_ignored_event(
+    controller: ZoneController,
+    event: Event[EventStateChangedData],
+    role: str,
+    reason: str,
+) -> None:
+    """Log a state event skipped by a role listener when requested."""
+    if not controller.debug_ignored_events:
+        return
+
+    old_state: State | None = event.data.get("old_state")
+    new_state: State | None = event.data.get("new_state")
+    event_type = (
+        new_state.attributes.get("event_type") if new_state is not None else None
+    )
+    DEBUG_LOGGER.info(
+        "[%s] IGNORED EVENT: role=%s entity=%s reason=%s old_state=%s "
+        "new_state=%s event_type=%s",
+        controller.zone_name,
+        role,
+        event.data.get("entity_id"),
+        reason,
+        old_state.state if old_state is not None else None,
+        new_state.state if new_state is not None else None,
+        event_type,
+    )
+
+
 def async_setup_listeners(
     hass: HomeAssistant, entry: ConfigEntry, controller: ZoneController
 ) -> None:
@@ -38,8 +66,15 @@ def async_setup_listeners(
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
             if controller.is_internal_context(event.context):
+                _log_ignored_event(controller, event, "dimmer", "internal context")
                 return
-            if new_state is None or new_state.state in {"unknown", "unavailable"}:
+            if new_state is None:
+                _log_ignored_event(controller, event, "dimmer", "missing new state")
+                return
+            if new_state.state in {"unknown", "unavailable"}:
+                _log_ignored_event(
+                    controller, event, "dimmer", f"new state is {new_state.state}"
+                )
                 return
             entry.async_create_background_task(
                 hass,
@@ -67,10 +102,18 @@ def async_setup_listeners(
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
             if controller.is_internal_context(event.context):
+                _log_ignored_event(controller, event, "switch", "internal context")
                 return
-            if new_state is None or new_state.state not in {"on", "off"}:
+            if new_state is None:
+                _log_ignored_event(controller, event, "switch", "missing new state")
+                return
+            if new_state.state not in {"on", "off"}:
+                _log_ignored_event(
+                    controller, event, "switch", f"new state is {new_state.state}"
+                )
                 return
             if old_state is not None and old_state.state == new_state.state:
+                _log_ignored_event(controller, event, "switch", "state unchanged")
                 return
             entry.async_create_background_task(
                 hass,
@@ -96,17 +139,32 @@ def async_setup_listeners(
             """Log button events and delegate configured presses."""
             new_state: State | None = event.data["new_state"]
             if controller.is_internal_context(event.context):
+                _log_ignored_event(controller, event, "button", "internal context")
                 return
-            if new_state is None or new_state.state in {"unknown", "unavailable"}:
+            if new_state is None:
+                _log_ignored_event(controller, event, "button", "missing new state")
+                return
+            if new_state.state in {"unknown", "unavailable"}:
+                _log_ignored_event(
+                    controller, event, "button", f"new state is {new_state.state}"
+                )
                 return
             event_type = new_state.attributes.get("event_type")
             entity_id = event.data["entity_id"]
             button = controller.buttons_by_entity[entity_id]
-            if not isinstance(event_type, str) or event_type not in (
+            if not isinstance(event_type, str):
+                _log_ignored_event(
+                    controller, event, "button", "missing or invalid event type"
+                )
+                return
+            if event_type not in (
                 button.click_event_type,
                 button.double_click_event_type,
                 button.hold_event_type,
             ):
+                _log_ignored_event(
+                    controller, event, "button", f"unrecognized event type {event_type}"
+                )
                 return
             entry.async_create_background_task(
                 hass,
