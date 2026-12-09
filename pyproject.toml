@@ -7,7 +7,7 @@ requires-python = ">=3.14.2"
 dependencies = []
 
 [dependency-groups]
-dev = ["homeassistant==2026.12.0", "pytest", "ruff", "ty"]
+dev = ["homeassistant==2026.12.1", "pytest", "ruff", "ty"]
 
 [tool.ruff]
 line-length = 88
