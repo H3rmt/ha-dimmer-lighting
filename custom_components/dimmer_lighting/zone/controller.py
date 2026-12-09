@@ -239,9 +239,10 @@ class ZoneController:
         )
 
     async def _async_fade_off(self, *, context: Context):
+        initial_max_brightness = self.zone_brightness
         last_target = self.zone_brightness
-        for second in range(self.fade_off_seconds):
-            await asyncio.sleep(1)
+        for second in range(self.fade_off_seconds * 2):
+            await asyncio.sleep(0.5)
             if compare_brightness(self.zone_brightness, last_target) != 0:
                 DEBUG_LOGGER.info(
                     "[%s] FADE OFF STOPPED: %s != %s",
@@ -252,13 +253,18 @@ class ZoneController:
                 return
             last_target = (
                 calculate_light_brightness_pct(
-                    (second / self.fade_off_seconds) * 100, curve="slow_fade_off"
+                    second / 2,
+                    range_end=self.fade_off_seconds,
+                    brightness_min_pct=0,
+                    brightness_max_pct=initial_max_brightness,
+                    curve="slow_fade_off",
                 )
                 or 0
             )
             await self.apply_zone_level(
                 last_target, context=context, source_entity_id=None
             )
+        await self.apply_zone_level(0, context=context, source_entity_id=None)
 
     async def _async_apply_zone_level(
         self,

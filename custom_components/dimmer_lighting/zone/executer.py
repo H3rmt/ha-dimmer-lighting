@@ -30,7 +30,7 @@ class Executor:
             if entry.target_pct is None:
                 if self.debug_enabled:
                     DEBUG_LOGGER.info(
-                        "[%s] APPLY DIMMER: entity=%s target=0",
+                        "[%s] APPLY LIGHT: entity=%s target=0",
                         self.zone_name,
                         entry.entity_id,
                     )

@@ -39,7 +39,7 @@ def calculate_light_brightness_pct(
     """Map a percentage to a light percentage, or None below its range."""
     if brightness_max_pct < brightness_min_pct:
         raise ValueError("Maximum light brightness must not be below its minimum")
-    if pct <= 0 or range_end <= range_start or pct < range_start:
+    if pct < 0 or range_end <= range_start or pct < range_start:
         return None
 
     normalized = (pct - range_start) / (range_end - range_start)
