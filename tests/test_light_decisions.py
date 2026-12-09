@@ -1,93 +1,65 @@
-"""Tests for per-light decisions and command planning."""
-
-import pytest
-from homeassistant.core import State
+"""Tests for per-light brightness planning."""
 
 from custom_components.dimmer_lighting.config import LightConfig
 from custom_components.dimmer_lighting.roles.lights import (
-    LightAction,
     LightPlanEntry,
-    decide_light_action,
     plan_light_actions,
 )
 
 
-@pytest.mark.parametrize(
-    ("state_on", "current_pct", "target_pct", "expected"),
-    [
-        (True, 80, 30, LightAction.SET_BRIGHTNESS),
-        (True, 30, 30, LightAction.SKIP),
-        (True, 30, 30.4, LightAction.SKIP),
-        (True, 30, 31.1, LightAction.SET_BRIGHTNESS),
-        (False, None, 50, LightAction.TURN_ON),
-        (True, None, 50, LightAction.TURN_ON),
-        (True, 40, None, LightAction.TURN_OFF),
-        (False, None, None, LightAction.SKIP),
-    ],
-)
-def test_decide_light_action(
-    state_on: bool,
-    current_pct: float | None,
-    target_pct: float | None,
-    expected: LightAction,
-) -> None:
-    """Light actions respect on-state, tolerance, and mapped target level."""
-    assert (
-        decide_light_action(
-            state_on=state_on,
-            current_pct=current_pct,
-            target_pct=target_pct,
-        )
-        is expected
-    )
-
-
 def _light(
-    entity_id: str, *, range_start: float = 0, range_end: float = 100
+    entity_id: str,
+    *,
+    range_start: float = 0,
+    range_end: float = 100,
+    brightness_min: float = 0,
+    brightness_max: float = 100,
+    curve: str = "linear",
 ) -> LightConfig:
-    """Build a linear light mapping with a configurable activation range."""
     return LightConfig(
         entity_id=entity_id,
         range_start=range_start,
         range_end=range_end,
-        curve="linear",
-        brightness_min=0,
-        brightness_max=100,
+        curve=curve,
+        brightness_min=brightness_min,
+        brightness_max=brightness_max,
     )
 
 
-def _state(entity_id: str, state: str, brightness_pct: float | None = None) -> State:
-    """Build a Home Assistant state with an optional brightness attribute."""
-    attributes = (
-        {"brightness": round(brightness_pct * 255 / 100)}
-        if brightness_pct is not None
-        else {}
-    )
-    return State(entity_id, state, attributes)
-
-
-def test_plan_maps_actions_and_omits_unavailable_lights() -> None:
-    """A plan maps, turns off, and turns on lights while omitting bad states."""
+def test_plan_maps_zone_level_through_each_light_configuration() -> None:
     plan = plan_light_actions(
-        [
-            _light("light.decrease"),
-            _light("light.below_range", range_start=50),
-            _light("light.off"),
-            _light("light.missing"),
-            _light("light.unavailable"),
-        ],
-        {
-            "light.decrease": _state("light.decrease", "on", 80),
-            "light.below_range": _state("light.below_range", "on", 40),
-            "light.off": _state("light.off", "off"),
-            "light.unavailable": _state("light.unavailable", "unavailable"),
-        },
         30,
+        [
+            _light("light.linear"),
+            _light("light.limited", brightness_min=20, brightness_max=80),
+            _light("light.below_range", range_start=50),
+        ],
         zone_name="Test",
     )
 
     assert plan == [
-        LightPlanEntry("light.decrease", LightAction.SET_BRIGHTNESS, 30),
-        LightPlanEntry("light.below_range", LightAction.TURN_OFF),
-        LightPlanEntry("light.off", LightAction.TURN_ON, 30),
+        LightPlanEntry("light.linear", 30),
+        LightPlanEntry("light.limited", 38),
+        LightPlanEntry("light.below_range", None),
     ]
+
+
+def test_plan_uses_curve_and_skips_invalid_mappings() -> None:
+    plan = plan_light_actions(
+        50,
+        [
+            _light("light.square", curve="square"),
+            _light("light.invalid", curve="not-a-curve"),
+        ],
+        zone_name="Test",
+    )
+
+    assert plan == [LightPlanEntry("light.square", 25)]
+
+
+def test_zero_level_is_planned_as_off() -> None:
+    assert plan_light_actions(
+        0,
+        [_light("light.at-zero")],
+        zone_name="Test",
+    ) == [LightPlanEntry("light.at-zero", None)]

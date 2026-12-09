@@ -1,7 +1,6 @@
 """Shared fixtures for zone controller test shells."""
 
 import asyncio
-from collections import deque
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -21,26 +20,33 @@ def make_zone_controller():
 
     def _make(**overrides) -> ZoneController:
         controller = object.__new__(ZoneController)
-        controller.hass = object()
+        controller.hass = SimpleNamespace(
+            states=SimpleNamespace(get=lambda entity_id: None)
+        )
         controller.entry = SimpleNamespace(async_create_background_task=Mock())
         controller.zone_name = "Test"
+        controller.debug_enabled = False
         controller.dimmer_off_delay_seconds = 0
         controller.fade_off_seconds = 30
+        controller.hold_dim_amount = 15.0
+        controller.light_configs = []
         controller.dimmer_configs = []
-        controller.dimmer_entities = []
+        controller.dimmer_by_entity = {}
+        controller.button_configs = []
+        controller.buttons_by_entity = {}
         controller.switch_configs = []
-        controller.switch_entities = []
-        controller._pending_dimmer_off_task = None
-        controller._internal_contexts = deque()
-        controller._internal_context_ids = set()
-        controller._target_revision = 0
-        controller._pending_target = None
-        controller._target_changed = asyncio.Event()
-        controller._target_worker = None
+        controller.switch_by_entity = {}
+        controller.zone_brightness = 0.0
+        controller.set_zone_level_lock = asyncio.Lock()
+        controller._apply_revision = 0
         controller._light_entity = None
-        controller.target_pct = 0
-        controller.applied_pct = 0
-        controller.lock = asyncio.Lock()
+        controller._pending_dimmer_off_task = None
+        controller._pending_fade_off_task = None
+        controller.executor = SimpleNamespace(
+            execute_light_plan=Mock(return_value=[]),
+            execute_dimmer_plan=Mock(return_value=[]),
+            execute_switch_plan=Mock(return_value=[]),
+        )
         for name, value in overrides.items():
             setattr(controller, name, value)
         return controller

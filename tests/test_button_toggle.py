@@ -1,75 +1,82 @@
-"""Button event recognition and toggle decisions."""
+"""Button event handling and toggle decisions."""
 
-import pytest
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
+
+import pytest
 
 from custom_components.dimmer_lighting.config import ButtonConfig
-from custom_components.dimmer_lighting.roles.buttons import (
-    async_handle_button_event,
-    is_recognized_event,
-    should_turn_zone_off,
-)
+from custom_components.dimmer_lighting.roles.buttons import handle_button_event
 
 
-@pytest.mark.parametrize(
-    ("current_pct", "target_pct", "expected"),
-    [
-        (29, 30, True),
-        (30, 30, True),
-        (31, 30, True),
-        (70, 30, True),
-        (10, 30, False),
-        (0, 30, False),
-    ],
-)
-def test_toggle_off_uses_one_point_margin(
-    current_pct: float, target_pct: float, expected: bool
-) -> None:
-    """The target minus one point is the toggle-off threshold."""
-    assert should_turn_zone_off(current_pct, target_pct) is expected
-
-
-def test_custom_event_names_replace_the_defaults() -> None:
-    """Only configured event names are recognized for a custom button."""
-    button = ButtonConfig.from_subentry(
+def _button() -> ButtonConfig:
+    return ButtonConfig.from_subentry(
         {
             "entity_id": "event.wall",
             "name": "Wall",
-            "click_event_type": "1_single",
-            "double_click_event_type": "1_double",
-            "hold_event_type": "1_hold",
+            "click_brightness": 30,
+            "double_click_brightness": 70,
+            "click_event_type": "single",
+            "double_click_event_type": "double",
+            "hold_event_type": "long",
         }
     )
 
-    assert all(
-        is_recognized_event(button, event)
-        for event in ("1_single", "1_double", "1_hold")
-    )
-    assert not any(is_recognized_event(button, event) for event in ("click", "release"))
 
-
-def test_default_event_names_are_recognized() -> None:
-    """Unset event names match the conventional button event types."""
-    button = ButtonConfig.from_subentry({"entity_id": "event.wall", "name": "Wall"})
-    assert all(
-        is_recognized_event(button, event)
-        for event in ("click", "double_click", "hold")
-    )
-
-
-def test_hold_starts_the_fade_off_sequence() -> None:
-    """A hold event delegates to the zone's dip-and-fade sequence."""
+@pytest.mark.parametrize(
+    ("current_pct", "event_type", "expected_pct"),
+    [
+        (10, "single", 30),
+        (30, "single", 0),
+        (80, "single", 0),
+        (20, "double", 70),
+        (70, "double", 0),
+    ],
+)
+def test_click_events_toggle_to_the_configured_level_or_off(
+    current_pct: float, event_type: str, expected_pct: float
+) -> None:
     context = object()
+    button = _button()
     zone = SimpleNamespace(
-        is_internal_context=Mock(return_value=False),
-        dimmer_configs=[object()],
-        switch_configs=[],
-        async_fade_off=AsyncMock(),
+        buttons_by_entity={button.entity_id: button},
+        zone_brightness=current_pct,
+        zone_name="Test",
+        debug_enabled=False,
+        apply_zone_level=AsyncMock(),
     )
+
+    asyncio.run(handle_button_event(zone, button.entity_id, event_type, context))
+
+    zone.apply_zone_level.assert_awaited_once_with(
+        pct=expected_pct,
+        context=context,
+        source_entity_id=button.entity_id,
+    )
+
+
+def test_hold_event_starts_the_fade_off_sequence() -> None:
+    context = object()
+    button = _button()
+    zone = SimpleNamespace(
+        buttons_by_entity={button.entity_id: button},
+        zone_name="Test",
+        debug_enabled=False,
+        fade_off=AsyncMock(),
+    )
+
+    asyncio.run(handle_button_event(zone, button.entity_id, "long", context))
+
+    zone.fade_off.assert_awaited_once_with(
+        context=context,
+        source_entity_id=button.entity_id,
+    )
+
+
+def test_button_config_uses_default_event_types_when_unset() -> None:
     button = ButtonConfig.from_subentry({"entity_id": "event.wall", "name": "Wall"})
 
-    asyncio.run(async_handle_button_event(zone, button, "event.wall", "hold", context))
-
-    zone.async_fade_off.assert_awaited_once_with(context)
+    assert button.click_event_type == "click"
+    assert button.double_click_event_type == "double_click"
+    assert button.hold_event_type == "hold"

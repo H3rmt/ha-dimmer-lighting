@@ -32,16 +32,27 @@ def _log_ignored_event(
     event_type = (
         new_state.attributes.get("event_type") if new_state is not None else None
     )
+    old_brightness = (
+        old_state.attributes.get("brightness") if old_state is not None else None
+    )
+    new_brightness = (
+        new_state.attributes.get("brightness") if new_state is not None else None
+    )
     DEBUG_LOGGER.info(
         "[%s] IGNORED EVENT: role=%s entity=%s reason=%s old_state=%s "
-        "new_state=%s event_type=%s",
+        "new_state=%s old_brightness=%s new_brightness=%s event_type=%s "
+        "context_id=%s parent_id=%s",
         controller.zone_name,
         role,
         event.data.get("entity_id"),
         reason,
         old_state.state if old_state is not None else None,
         new_state.state if new_state is not None else None,
+        old_brightness,
+        new_brightness,
         event_type,
+        event.context.id,
+        event.context.parent_id,
     )
 
 
@@ -65,9 +76,6 @@ def async_setup_listeners(
             """Log dimmer changes and delegate calculation to the controller."""
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
-            if controller.is_internal_context(event.context):
-                _log_ignored_event(controller, event, "dimmer", "internal context")
-                return
             if new_state is None:
                 _log_ignored_event(controller, event, "dimmer", "missing new state")
                 return
@@ -101,9 +109,6 @@ def async_setup_listeners(
             """Log switch changes and delegate them to the switch role."""
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
-            if controller.is_internal_context(event.context):
-                _log_ignored_event(controller, event, "switch", "internal context")
-                return
             if new_state is None:
                 _log_ignored_event(controller, event, "switch", "missing new state")
                 return
@@ -138,9 +143,6 @@ def async_setup_listeners(
         def _button_changed(event: Event[EventStateChangedData]) -> None:
             """Log button events and delegate configured presses."""
             new_state: State | None = event.data["new_state"]
-            if controller.is_internal_context(event.context):
-                _log_ignored_event(controller, event, "button", "internal context")
-                return
             if new_state is None:
                 _log_ignored_event(controller, event, "button", "missing new state")
                 return

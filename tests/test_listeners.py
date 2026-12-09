@@ -25,7 +25,7 @@ def _setup_listeners(debug_ignored_events: bool = True):
         switch_by_entity={"light.switch": object()},
         button_configs=[button],
         buttons_by_entity={button.entity_id: button},
-        is_internal_context=Mock(return_value=False),
+        zone_brightness=35,
     )
     entry = SimpleNamespace(
         async_create_background_task=Mock(),
@@ -58,12 +58,10 @@ def _event(entity_id: str, old_state: State | None, new_state: State | None):
     )
 
 
-def test_internal_context_events_are_logged_for_each_role(caplog) -> None:
-    controller, entry, callbacks = _setup_listeners()
-    controller.is_internal_context.return_value = True
-
+def test_listener_dispatches_events_without_checking_context() -> None:
+    _controller, entry, callbacks = _setup_listeners()
     events = [
-        _event("light.dimmer", None, State("light.dimmer", "on", {})),
+        _event("light.dimmer", None, State("light.dimmer", "on", {"brightness": 89})),
         _event("light.switch", None, State("light.switch", "on", {})),
         _event(
             "event.button",
@@ -71,17 +69,21 @@ def test_internal_context_events_are_logged_for_each_role(caplog) -> None:
             State("event.button", "on", {"event_type": "click"}),
         ),
     ]
-    with caplog.at_level(logging.INFO, logger=listeners_module.DEBUG_LOGGER.name):
-        for callback, event in zip(callbacks, events, strict=True):
-            callback(event)
+    scheduled = []
 
-    ignored = [record.getMessage() for record in caplog.records]
-    assert len(ignored) == 3
-    assert all("reason=internal context" in message for message in ignored)
-    assert {"dimmer", "switch", "button"} == {
-        message.split("role=", 1)[1].split()[0] for message in ignored
-    }
-    entry.async_create_background_task.assert_not_called()
+    def record_task(_hass, coroutine, name):
+        scheduled.append(name)
+        coroutine.close()
+
+    entry.async_create_background_task.side_effect = record_task
+    for callback, event in zip(callbacks, events, strict=True):
+        callback(event)
+
+    assert scheduled == [
+        "Test dimmer event",
+        "Test switch event",
+        "Test button click",
+    ]
 
 
 def test_non_context_discard_reasons_are_logged(caplog) -> None:
@@ -121,12 +123,15 @@ def test_non_context_discard_reasons_are_logged(caplog) -> None:
 
 
 def test_ignored_event_logging_is_independent_of_regular_debug(caplog) -> None:
-    controller, _entry, callbacks = _setup_listeners(debug_ignored_events=False)
-    controller.is_internal_context.return_value = True
-    event = _event("light.dimmer", None, State("light.dimmer", "on", {}))
+    _controller, _entry, callbacks = _setup_listeners(debug_ignored_events=False)
+    event = _event(
+        "light.switch",
+        State("light.switch", "on", {}),
+        State("light.switch", "on", {}),
+    )
 
     with caplog.at_level(logging.INFO, logger=listeners_module.DEBUG_LOGGER.name):
-        callbacks[0](event)
+        callbacks[1](event)
 
     assert not any("IGNORED EVENT" in record.getMessage() for record in caplog.records)
 

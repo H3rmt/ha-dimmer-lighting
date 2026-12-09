@@ -33,13 +33,17 @@ def plan_light_actions(
     plan = []
     for config in light_configs:
         try:
-            target_pct = calculate_light_brightness_pct(
-                zone_pct,
-                range_start=config.range_start,
-                range_end=config.range_end,
-                curve=config.curve,
-                brightness_min_pct=config.brightness_min,
-                brightness_max_pct=config.brightness_max,
+            target_pct = (
+                calculate_light_brightness_pct(
+                    zone_pct,
+                    range_start=config.range_start,
+                    range_end=config.range_end,
+                    curve=config.curve,
+                    brightness_min_pct=config.brightness_min,
+                    brightness_max_pct=config.brightness_max,
+                )
+                if zone_pct != 0
+                else None
             )
             plan.append(
                 LightPlanEntry(

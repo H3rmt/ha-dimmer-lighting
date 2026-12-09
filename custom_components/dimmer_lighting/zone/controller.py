@@ -8,7 +8,6 @@ decide what the zone should do and request it here.
 from __future__ import annotations
 
 import asyncio
-from collections import deque
 from collections.abc import Awaitable
 
 from homeassistant.components.light import ColorMode, LightEntity
@@ -44,8 +43,6 @@ from ..utils import (
     compare_brightness,
 )
 from ..zone.executer import Executor
-
-_MAX_INTERNAL_CONTEXTS = 128
 
 
 class ZoneController:
@@ -113,8 +110,6 @@ class ZoneController:
         self.set_zone_level_lock = asyncio.Lock()
         self._apply_revision = 0
 
-        self._internal_contexts: deque[str] = deque()
-        self._internal_context_ids: set[str] = set()
         self._light_entity: LightEntity | None = None
 
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
@@ -271,6 +266,7 @@ class ZoneController:
             await self.apply_zone_level(
                 last_target, context=context, source_entity_id=None
             )
+        await asyncio.sleep(1.5)
         await self.apply_zone_level(0, context=context, source_entity_id=None)
 
     async def _async_apply_zone_level(
@@ -331,14 +327,5 @@ class ZoneController:
         self._pending_fade_off_task = cancel_task(self._pending_fade_off_task)
 
     def _new_internal_context(self, parent_context: Context) -> Context:
-        """Create a service context without marking its triggering input internal."""
-        context = Context(user_id=parent_context.user_id, parent_id=parent_context.id)
-        if len(self._internal_contexts) >= _MAX_INTERNAL_CONTEXTS:
-            self._internal_context_ids.discard(self._internal_contexts.popleft())
-        self._internal_contexts.append(context.id)
-        self._internal_context_ids.add(context.id)
-        return context
-
-    def is_internal_context(self, context: Context) -> bool:
-        """Return whether a state event came from one of this zone's own calls."""
-        return context.id in self._internal_context_ids
+        """Create a service context linked to its triggering input."""
+        return Context(user_id=parent_context.user_id, parent_id=parent_context.id)
