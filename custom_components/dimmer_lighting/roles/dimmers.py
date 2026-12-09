@@ -33,7 +33,7 @@ def plan_dimmer_sync(
     plan = []
     for config in dimmer_configs:
         # Dont turn off source dimmer
-        if config.entity_id != source_entity_id:
+        if zone_pct != 0 or config.entity_id != source_entity_id:
             plan.append(
                 DimmerPlanEntry(entity_id=config.entity_id, target_pct=zone_pct)
             )
