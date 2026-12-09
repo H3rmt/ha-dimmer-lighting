@@ -7,7 +7,6 @@ from typing import Any, override
 from homeassistant.components.light import (
     ATTR_BRIGHTNESS,
     ATTR_BRIGHTNESS_PCT,
-    ATTR_TRANSITION,
     ColorMode,
     LightEntity,
     LightEntityFeature,
@@ -94,7 +93,6 @@ class ZoneLight(LightEntity, RestoreEntity):
         await self._controller.async_apply_zone_level(
             pct=pct,
             context=Context(),
-            transition=kwargs.get(ATTR_TRANSITION),
         )
 
     @override
@@ -103,5 +101,4 @@ class ZoneLight(LightEntity, RestoreEntity):
         await self._controller.async_apply_zone_level(
             pct=0,
             context=Context(),
-            transition=kwargs.get(ATTR_TRANSITION),
         )

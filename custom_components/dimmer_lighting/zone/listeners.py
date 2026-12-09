@@ -53,11 +53,6 @@ def async_setup_listeners(
                     new_state.state if new_state is not None else None,
                     brightness_percent(new_state),
                 )
-            if new_state is not None and new_state.state not in {
-                "unknown",
-                "unavailable",
-            }:
-                controller.note_external_activity(event.context)
             entry.async_create_background_task(
                 hass,
                 async_handle_dimmer_change(
@@ -91,12 +86,6 @@ def async_setup_listeners(
                     old_state.state if old_state is not None else None,
                     new_state.state if new_state is not None else None,
                 )
-            if (
-                new_state is not None
-                and new_state.state in {"on", "off"}
-                and (old_state is None or old_state.state != new_state.state)
-            ):
-                controller.note_external_activity(event.context)
             entry.async_create_background_task(
                 hass,
                 async_handle_switch_change(
@@ -141,7 +130,6 @@ def async_setup_listeners(
             if not is_recognized_event(button, event_type):
                 return
 
-            controller.note_external_activity(event.context)
             entry.async_create_background_task(
                 hass,
                 async_handle_button_event(

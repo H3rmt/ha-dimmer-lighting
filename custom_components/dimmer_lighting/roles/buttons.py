@@ -58,9 +58,7 @@ async def async_handle_button_event(
     else:
         target_pct = button.double_click_brightness
 
-    active = zone.active_zone_brightness()
-    turn_off = should_turn_zone_off(active, target_pct)
-
+    turn_off = should_turn_zone_off(zone.target_pct, target_pct)
     if zone.debug_enabled:
         DEBUG_LOGGER.info(
             "Zone %s button decision: button=%s button_target_pct=%s "
@@ -68,7 +66,7 @@ async def async_handle_button_event(
             zone.zone_name,
             button_entity,
             target_pct,
-            active,
+            zone.target_pct,
             BRIGHTNESS_TOLERANCE_PCT,
             "turn_off" if turn_off else "set_brightness",
         )

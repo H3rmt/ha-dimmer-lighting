@@ -56,7 +56,7 @@ def test_external_activity_invalidates_a_pending_fade(make_zone_controller) -> N
         await controller.async_apply_zone_level(
             pct=80, context=context, transition=0.01
         )
-        controller.note_external_activity(Context())
+        controller.cancel_pending_dimmer_off()
         await asyncio.sleep(0)
 
         controller._async_apply_zone_level_once.assert_not_awaited()
@@ -87,7 +87,7 @@ def test_external_activity_cancels_a_fade_after_its_first_frame(
         )
         await asyncio.wait_for(first_frame_applied.wait(), timeout=1)
 
-        controller.note_external_activity(Context())
+        controller.cancel_pending_dimmer_off()
         await asyncio.sleep(0.05)
 
         controller._async_apply_zone_level_once.assert_awaited_once()
