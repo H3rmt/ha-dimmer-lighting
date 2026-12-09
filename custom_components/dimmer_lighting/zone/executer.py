@@ -27,14 +27,13 @@ class Executor:
         """Send the planned light commands concurrently."""
         calls: list[Awaitable] = []
         for entry in plan:
-            if self.debug_enabled:
-                DEBUG_LOGGER.info(
-                    "[%s] APPLY LIGHT: entity=%s target=%",
-                    self.zone_name,
-                    entry.entity_id,
-                    entry.target_pct,
-                )
             if entry.target_pct is None:
+                if self.debug_enabled:
+                    DEBUG_LOGGER.info(
+                        "[%s] APPLY DIMMER: entity=%s target=0",
+                        self.zone_name,
+                        entry.entity_id,
+                    )
                 calls.append(
                     _async_turn_off_entities(
                         self.hass,
@@ -44,6 +43,13 @@ class Executor:
                     )
                 )
             else:
+                if self.debug_enabled:
+                    DEBUG_LOGGER.info(
+                        "[%s] APPLY LIGHT: entity=%s target=%.0f%%",
+                        self.zone_name,
+                        entry.entity_id,
+                        entry.target_pct,
+                    )
                 calls.append(
                     _async_turn_on_entities(
                         self.hass,
@@ -61,14 +67,13 @@ class Executor:
         """Send the planned dimmer synchronization commands."""
         calls: list[Awaitable] = []
         for entry in plan:
-            if self.debug_enabled:
-                DEBUG_LOGGER.info(
-                    "[%s] APPLY DIMMER: entity=%s target=%s",
-                    self.zone_name,
-                    entry.entity_id,
-                    entry.target_pct,
-                )
             if entry.target_pct is None:
+                if self.debug_enabled:
+                    DEBUG_LOGGER.info(
+                        "[%s] APPLY DIMMER: entity=%s target=0",
+                        self.zone_name,
+                        entry.entity_id,
+                    )
                 calls.append(
                     _async_turn_off_entities(
                         self.hass,
@@ -78,6 +83,13 @@ class Executor:
                     )
                 )
             else:
+                if self.debug_enabled:
+                    DEBUG_LOGGER.info(
+                        "[%s] APPLY DIMMER: entity=%s target=%.0f%%",
+                        self.zone_name,
+                        entry.entity_id,
+                        entry.target_pct,
+                    )
                 calls.append(
                     _async_turn_on_entities(
                         self.hass,
