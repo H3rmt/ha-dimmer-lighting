@@ -8,6 +8,7 @@ from ..const import DEBUG_LOGGER
 from ..roles.dimmers import DimmerPlanEntry
 from ..roles.lights import LightPlanEntry
 from ..roles.switches import SwitchPlanEntry
+from ..utils import brightness_percent, compare_brightness
 
 
 class Executor:
@@ -27,6 +28,8 @@ class Executor:
         """Send the planned light commands concurrently."""
         calls: list[Awaitable] = []
         for entry in plan:
+            if not self._needs_brightness_adjustment(entry.entity_id, entry.target_pct):
+                continue
             if entry.target_pct is None:
                 if self.debug_enabled:
                     DEBUG_LOGGER.info(
@@ -67,6 +70,8 @@ class Executor:
         """Send the planned dimmer synchronization commands."""
         calls: list[Awaitable] = []
         for entry in plan:
+            if not self._needs_brightness_adjustment(entry.entity_id, entry.target_pct):
+                continue
             if entry.target_pct is None:
                 if self.debug_enabled:
                     DEBUG_LOGGER.info(
@@ -107,6 +112,9 @@ class Executor:
         """Send light-service commands for the configured switch lights."""
         calls: list[Awaitable] = []
         for entry in plan:
+            state = self.hass.states.get(entry.entity_id)
+            if state is not None and state.state == ("on" if entry.on else "off"):
+                continue
             if self.debug_enabled:
                 DEBUG_LOGGER.info(
                     "[%s] APPLY SWITCH: entity=%s on=%s",
@@ -135,10 +143,17 @@ class Executor:
                 )
         return calls
 
-    # TODO only update changed states
-    # def _entity_states(self, entity_ids: Iterable[str]) -> dict[str, State | None]:
-    #    """Snapshot the current states of the given entities."""
-    #    return {entity_id: self.hass.states.get(entity_id) for entity_id in entity_ids}
+    def _needs_brightness_adjustment(
+        self, entity_id: str, target_pct: float | None
+    ) -> bool:
+        """Return whether an entity differs from its planned on/off brightness."""
+        state = self.hass.states.get(entity_id)
+        if target_pct is None:
+            return state is None or state.state != "off"
+        if state is None or state.state != "on":
+            return True
+        current_pct = brightness_percent(state)
+        return current_pct is None or compare_brightness(current_pct, target_pct) != 0
 
 
 _LOGGER = logging.getLogger(__name__)
