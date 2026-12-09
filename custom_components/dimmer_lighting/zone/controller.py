@@ -37,12 +37,7 @@ from ..const import (
     SUBENTRY_LIGHT,
     SUBENTRY_SWITCH,
 )
-from ..roles.dimmers import (
-    DimmerSyncPlan,
-    async_handle_dimmer_change,
-    dimmer_level_pct,
-    plan_dimmer_sync,
-)
+from ..roles.dimmers import DimmerSyncPlan, dimmer_level_pct, plan_dimmer_sync
 from ..roles.lights import LightAction, LightPlanEntry, plan_light_actions
 from ..roles.switches import SwitchSyncPlan, plan_switch_sync
 
@@ -124,11 +119,6 @@ class ZoneController:
         self._pending_target: _TargetRequest | None = None
         self._target_changed = asyncio.Event()
         self._target_worker: asyncio.Task[None] | None = None
-        self._active_fade_revision: int | None = None
-        self._fade_dimmer_levels: dict[str, float | None] = {}
-        self._deferred_dimmer_events: dict[
-            str, tuple[State | None, State | None, Context]
-        ] = {}
         self._light_entity: LightEntity | None = None
         self.target_pct = self._initial_zone_brightness()
         self.applied_pct = self.target_pct
@@ -192,23 +182,6 @@ class ZoneController:
         self._pending_target = None
         self._target_changed.set()
         self.cancel_pending_dimmer_off()
-
-    def defer_dimmer_change(
-        self,
-        entity_id: str,
-        old_state: State | None,
-        new_state: State | None,
-        context: Context,
-    ) -> bool:
-        """Defer dimmer input handling while fade-off checks its own output.
-
-        Comparing the current dimmer level at the next fade step allows a
-        change that is reverted before that check to leave the fade intact.
-        """
-        if self._active_fade_revision is None:
-            return False
-        self._deferred_dimmer_events[entity_id] = (old_state, new_state, context)
-        return True
 
     async def async_apply_zone_level(
         self,
@@ -294,11 +267,6 @@ class ZoneController:
 
             start_pct = self.applied_pct
             delta = request.target_pct - start_pct
-            is_fade_off = request.target_pct == 0 and request.duration > 0
-            if is_fade_off:
-                self._active_fade_revision = request.revision
-                self._fade_dimmer_levels = self._current_dimmer_levels()
-                self._deferred_dimmer_events.clear()
 
             if abs(delta) < 0.05:
                 levels = [request.target_pct]
@@ -332,16 +300,6 @@ class ZoneController:
                     completed = False
                     break
 
-                if is_fade_off and not self._fade_dimmer_levels_match():
-                    completed = False
-                    await self._apply_deferred_dimmer_change()
-                    break
-                if is_fade_off:
-                    # The latest state, not the event history, determines
-                    # whether the user has changed the dimmer since our last
-                    # check. A change-and-revert therefore does not abort.
-                    self._deferred_dimmer_events.clear()
-
                 final_step = index == len(levels) - 1
                 async with self.lock:
                     if request.revision != self._target_revision:
@@ -372,59 +330,6 @@ class ZoneController:
                 self.schedule_delayed_dimmer_off(
                     request.context, revision=request.revision
                 )
-            if is_fade_off:
-                self._active_fade_revision = None
-                self._fade_dimmer_levels.clear()
-                self._deferred_dimmer_events.clear()
-
-    def _current_dimmer_levels(self) -> dict[str, float | None]:
-        """Snapshot each configured dimmer's current effective brightness."""
-        levels: dict[str, float | None] = {}
-        for config in getattr(self, "dimmer_configs", ()):
-            state = self.hass.states.get(config.entity_id)
-            if state is None or state.state in {"unknown", "unavailable"}:
-                levels[config.entity_id] = None
-            elif state.state != "on":
-                levels[config.entity_id] = 0.0
-            else:
-                levels[config.entity_id] = dimmer_level_pct(config, state)
-        return levels
-
-    def _fade_dimmer_levels_match(self) -> bool:
-        """Return whether dimmers still have the levels seen at the last step."""
-        current = self._current_dimmer_levels()
-        for entity_id, expected in self._fade_dimmer_levels.items():
-            actual = current.get(entity_id)
-            if expected is None:
-                if actual is not None:
-                    return False
-            elif actual is None or abs(expected - actual) >= 0.05:
-                return False
-        return True
-
-    async def _apply_deferred_dimmer_change(self) -> None:
-        """Apply the latest external dimmer value after a fade detects a change."""
-        current_levels = self._current_dimmer_levels()
-        for entity_id, (old_state, _event_state, context) in reversed(
-            list(self._deferred_dimmer_events.items())
-        ):
-            expected = self._fade_dimmer_levels.get(entity_id)
-            current = current_levels.get(entity_id)
-            if expected is None and current is None:
-                continue
-            if (
-                expected is not None
-                and current is not None
-                and abs(expected - current) < 0.05
-            ):
-                continue
-            new_state = self.hass.states.get(entity_id)
-            self._active_fade_revision = None
-            if new_state is not None:
-                await async_handle_dimmer_change(
-                    self, entity_id, old_state, new_state, context
-                )
-            return
 
     async def _async_apply_zone_level_once(
         self,

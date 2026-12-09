@@ -57,15 +57,6 @@ def async_setup_listeners(
                 "unknown",
                 "unavailable",
             }:
-                if controller.is_internal_context(event.context):
-                    return
-                if controller.defer_dimmer_change(
-                    event.data["entity_id"],
-                    old_state,
-                    new_state,
-                    event.context,
-                ):
-                    return
                 controller.note_external_activity(event.context)
             entry.async_create_background_task(
                 hass,
