@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable
+from dataclasses import dataclass
+import time
 
 from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.util.color import value_to_brightness
 
 from ..config import ButtonConfig, DimmerConfig, LightConfig, SwitchConfig
@@ -43,6 +45,16 @@ from ..utils import (
     compare_brightness,
 )
 from ..zone.executer import Executor
+
+
+@dataclass(frozen=True)
+class _ExpectedDimmerUpdate:
+    target_pct: float | None
+    context_id: str
+    expires_at: float
+
+
+_DIMMER_UPDATE_TTL_SECONDS = 10.0
 
 
 class ZoneController:
@@ -114,6 +126,7 @@ class ZoneController:
 
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
         self._pending_fade_off_task: asyncio.Task[None] | None = None
+        self._expected_dimmer_updates: dict[str, list[_ExpectedDimmerUpdate]] = {}
 
         self.executor = Executor(
             debug_enabled=self.debug_enabled,
@@ -295,10 +308,82 @@ class ZoneController:
         service_context = self._new_internal_context(context)
         calls: list[Awaitable] = []
         calls += self.executor.execute_light_plan(light_plan, context=service_context)
-        calls += self.executor.execute_dimmer_plan(dimmer_plan, context=service_context)
+        calls += self.executor.execute_dimmer_plan(
+            dimmer_plan,
+            context=service_context,
+            on_command=self._record_expected_dimmer_update,
+        )
         calls += self.executor.execute_switch_plan(switch_plan, context=service_context)
         await asyncio.gather(*calls)
         self.zone_brightness = pct
+
+    def _record_expected_dimmer_update(
+        self, entry: DimmerPlanEntry, context: Context
+    ) -> None:
+        """Remember an actual dimmer command so its delayed state event is ignored."""
+        now = time.monotonic()
+        updates = self._expected_dimmer_updates.setdefault(entry.entity_id, [])
+        updates[:] = [update for update in updates if update.expires_at > now]
+        updates.append(
+            _ExpectedDimmerUpdate(
+                target_pct=entry.target_pct,
+                context_id=context.id,
+                expires_at=now + _DIMMER_UPDATE_TTL_SECONDS,
+            )
+        )
+
+    def dimmer_event_ignore_reason(
+        self,
+        entity_id: str,
+        old_state: State | None,
+        new_state: State,
+        context: Context,
+    ) -> str | None:
+        """Return why a dimmer event is redundant, if it is safe to discard."""
+        now = time.monotonic()
+        updates = getattr(self, "_expected_dimmer_updates", {}).get(entity_id, [])
+        updates[:] = [update for update in updates if update.expires_at > now]
+
+        observed_pct = (
+            0.0 if new_state.state == "off" else brightness_percent(new_state)
+        )
+        for update in updates:
+            if update.context_id != context.id:
+                continue
+            if update.target_pct is None:
+                matches_target = new_state.state == "off"
+            elif observed_pct is None:
+                # Some dimmers omit brightness in their state even after a
+                # brightness command. The unique command context still identifies
+                # this as our update; physical inputs with another target pass.
+                matches_target = new_state.state == "on"
+            else:
+                matches_target = (
+                    new_state.state == "on"
+                    and compare_brightness(observed_pct, update.target_pct) == 0
+                ) or (new_state.state == "off" and update.target_pct == 0)
+            if matches_target:
+                updates.remove(update)
+                return "matches pending controller dimmer command"
+
+        # Also skip a genuinely redundant report at the zone's current level.
+        # Do not infer a level for an on-state with missing brightness: on->on
+        # may be the turn-on fallback case and must be allowed to sync its source.
+        if (
+            observed_pct is not None
+            and compare_brightness(observed_pct, self.zone_brightness) == 0
+        ):
+            config = self.dimmer_by_entity.get(entity_id)
+            turning_on = old_state is None or old_state.state != "on"
+            interpreted_pct = (
+                config.turn_on_brightness
+                if turning_on and config is not None
+                else observed_pct
+            )
+            if compare_brightness(interpreted_pct, self.zone_brightness) == 0:
+                return "reported level matches current zone level"
+
+        return None
 
     async def _async_delayed_dimmer_off(
         self, context: Context, dimmer_entity_id: str
@@ -312,6 +397,7 @@ class ZoneController:
             *self.executor.execute_dimmer_plan(
                 [DimmerPlanEntry(entity_id=dimmer_entity_id, target_pct=None)],
                 context=context,
+                on_command=self._record_expected_dimmer_update,
             )
         )
 

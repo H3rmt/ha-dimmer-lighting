@@ -26,6 +26,7 @@ def _setup_listeners(debug_ignored_events: bool = True):
         button_configs=[button],
         buttons_by_entity={button.entity_id: button},
         zone_brightness=35,
+        dimmer_event_ignore_reason=Mock(return_value=None),
     )
     entry = SimpleNamespace(
         async_create_background_task=Mock(),
@@ -58,7 +59,7 @@ def _event(entity_id: str, old_state: State | None, new_state: State | None):
     )
 
 
-def test_listener_dispatches_events_without_checking_context() -> None:
+def test_listener_dispatches_events_not_identified_as_redundant() -> None:
     _controller, entry, callbacks = _setup_listeners()
     events = [
         _event("light.dimmer", None, State("light.dimmer", "on", {"brightness": 89})),
@@ -84,6 +85,28 @@ def test_listener_dispatches_events_without_checking_context() -> None:
         "Test switch event",
         "Test button click",
     ]
+
+
+def test_listener_discards_a_redundant_dimmer_update() -> None:
+    controller, entry, callbacks = _setup_listeners()
+    event = _event(
+        "light.dimmer",
+        State("light.dimmer", "off", {}),
+        State("light.dimmer", "on", {"brightness": 89}),
+    )
+    controller.dimmer_event_ignore_reason.return_value = (
+        "matches pending controller dimmer command"
+    )
+
+    callbacks[0](event)
+
+    entry.async_create_background_task.assert_not_called()
+    controller.dimmer_event_ignore_reason.assert_called_once_with(
+        "light.dimmer",
+        event.data["old_state"],
+        event.data["new_state"],
+        event.context,
+    )
 
 
 def test_non_context_discard_reasons_are_logged(caplog) -> None:

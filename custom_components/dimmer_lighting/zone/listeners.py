@@ -84,6 +84,12 @@ def async_setup_listeners(
                     controller, event, "dimmer", f"new state is {new_state.state}"
                 )
                 return
+            ignore_reason = controller.dimmer_event_ignore_reason(
+                event.data["entity_id"], old_state, new_state, event.context
+            )
+            if ignore_reason is not None:
+                _log_ignored_event(controller, event, "dimmer", ignore_reason)
+                return
             entry.async_create_background_task(
                 hass,
                 handle_dimmer_change(
