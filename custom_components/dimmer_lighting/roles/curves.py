@@ -22,7 +22,7 @@ def evaluate_curve(curve: str, value: float) -> float:
             return 0.6 + (value - 0.9) * 4
         return 0.8 + (value - 0.95) * 4
     if curve == "slow_fade_off":
-        return 1 - value**10
+        return 1 - value**6
 
     raise ValueError(f"Unsupported brightness curve: {curve}")
 

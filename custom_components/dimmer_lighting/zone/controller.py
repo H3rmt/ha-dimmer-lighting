@@ -54,7 +54,7 @@ class _ExpectedDimmerUpdate:
     expires_at: float
 
 
-_DIMMER_UPDATE_TTL_SECONDS = 10.0
+_DIMMER_UPDATE_TTL_SECONDS = 2.5
 
 
 class ZoneController:
@@ -279,7 +279,7 @@ class ZoneController:
             await self.apply_zone_level(
                 last_target, context=context, source_entity_id=None
             )
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(1.0)
         await self.apply_zone_level(0, context=context, source_entity_id=None)
 
     async def _async_apply_zone_level(
