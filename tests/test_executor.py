@@ -74,6 +74,31 @@ def test_execute_dimmer_plan_only_adjusts_different_states():
     assert async_call.await_count == 1
 
 
+def test_execute_dimmer_plan_records_only_commands_that_will_be_sent():
+    executor, _async_call = make_executor(
+        {
+            "light.same": State("light.same", "on", {"brightness": 255}),
+            "light.changed": State("light.changed", "off", {}),
+        }
+    )
+    recorded = []
+    context = Context()
+
+    calls = executor.execute_dimmer_plan(
+        [
+            DimmerPlanEntry("light.same", 100.0),
+            DimmerPlanEntry("light.changed", 40.0),
+        ],
+        context=context,
+        on_command=lambda entry, command_context: recorded.append(
+            (entry, command_context)
+        ),
+    )
+
+    assert recorded == [(DimmerPlanEntry("light.changed", 40.0), context)]
+    asyncio.run(await_calls(calls))
+
+
 def test_execute_switch_plan_only_adjusts_different_states():
     executor, async_call = make_executor(
         {

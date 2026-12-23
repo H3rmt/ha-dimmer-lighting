@@ -24,6 +24,7 @@ def test_zone_level_change_applies_immediately(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [],
         context=controller.executor.execute_dimmer_plan.call_args.kwargs["context"],
+        on_command=controller._record_expected_dimmer_update,
     )
 
 

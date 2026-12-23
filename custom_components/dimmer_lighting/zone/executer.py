@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 
 from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
@@ -65,13 +65,19 @@ class Executor:
         return calls
 
     def execute_dimmer_plan(
-        self, plan: list[DimmerPlanEntry], *, context: Context
+        self,
+        plan: list[DimmerPlanEntry],
+        *,
+        context: Context,
+        on_command: Callable[[DimmerPlanEntry, Context], None] | None = None,
     ) -> list[Awaitable]:
         """Send the planned dimmer synchronization commands."""
         calls: list[Awaitable] = []
         for entry in plan:
             if not self._needs_brightness_adjustment(entry.entity_id, entry.target_pct):
                 continue
+            if on_command is not None:
+                on_command(entry, context)
             if entry.target_pct is None:
                 if self.debug_enabled:
                     DEBUG_LOGGER.info(

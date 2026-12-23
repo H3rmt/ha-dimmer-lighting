@@ -81,6 +81,7 @@ def test_delayed_shutoff_executes_a_turn_off_plan(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [DimmerPlanEntry("light.dimmer", None)],
         context=context,
+        on_command=controller._record_expected_dimmer_update,
     )
 
 
@@ -131,6 +132,7 @@ def test_apply_zone_level_builds_role_plans(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [DimmerPlanEntry("light.dimmer", 50)],
         context=service_context,
+        on_command=controller._record_expected_dimmer_update,
     )
     controller.executor.execute_switch_plan.assert_called_once_with(
         [SwitchPlanEntry("light.switch", True)],
@@ -196,7 +198,109 @@ def test_zero_level_does_not_sync_source_dimmer(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [],
         context=controller.executor.execute_dimmer_plan.call_args.kwargs["context"],
+        on_command=controller._record_expected_dimmer_update,
     )
+
+
+def test_delayed_self_update_is_ignored_after_zone_level_changes(
+    make_zone_controller,
+) -> None:
+    controller = make_zone_controller(zone_brightness=60)
+    command_context = Context()
+    controller._record_expected_dimmer_update(
+        DimmerPlanEntry("light.dimmer", 30), command_context
+    )
+
+    reason = controller.dimmer_event_ignore_reason(
+        "light.dimmer",
+        State("light.dimmer", "on", {"brightness": 255}),
+        State("light.dimmer", "on", {"brightness": 77}),
+        command_context,
+    )
+
+    assert reason == "matches pending controller dimmer command"
+
+
+def test_reused_context_is_not_ignored_after_expected_update_is_consumed(
+    make_zone_controller,
+) -> None:
+    controller = make_zone_controller(zone_brightness=60)
+    command_context = Context()
+    controller._record_expected_dimmer_update(
+        DimmerPlanEntry("light.dimmer", 30), command_context
+    )
+    old_level = State("light.dimmer", "on", {"brightness": 77})
+    expected_update = State("light.dimmer", "on", {"brightness": 77})
+
+    assert (
+        controller.dimmer_event_ignore_reason(
+            "light.dimmer", old_level, expected_update, command_context
+        )
+        == "matches pending controller dimmer command"
+    )
+
+    # Some devices keep the last command context for later physical updates.
+    # Once its matching update has been consumed, a later event with that same
+    # context must still be handled, even if it returns to the old target.
+    assert (
+        controller.dimmer_event_ignore_reason(
+            "light.dimmer", old_level, expected_update, command_context
+        )
+        is None
+    )
+
+
+def test_dimmer_event_at_a_different_level_still_passes_with_old_context(
+    make_zone_controller,
+) -> None:
+    controller = make_zone_controller(zone_brightness=60)
+    command_context = Context()
+    controller._record_expected_dimmer_update(
+        DimmerPlanEntry("light.dimmer", 30), command_context
+    )
+
+    reason = controller.dimmer_event_ignore_reason(
+        "light.dimmer",
+        State("light.dimmer", "on", {"brightness": 77}),
+        State("light.dimmer", "on", {"brightness": 128}),
+        command_context,
+    )
+
+    assert reason is None
+
+
+def test_on_state_without_brightness_is_not_discarded_as_current_level(
+    make_zone_controller,
+) -> None:
+    controller = make_zone_controller(zone_brightness=30)
+
+    reason = controller.dimmer_event_ignore_reason(
+        "light.dimmer",
+        State("light.dimmer", "off", {}),
+        State("light.dimmer", "on", {}),
+        Context(),
+    )
+
+    assert reason is None
+
+
+def test_turning_on_with_a_different_default_is_not_discarded(
+    make_zone_controller,
+) -> None:
+    dimmer = DimmerConfig("light.dimmer", 50)
+    controller = make_zone_controller(
+        zone_brightness=30,
+        dimmer_by_entity={dimmer.entity_id: dimmer},
+    )
+
+    reason = controller.dimmer_event_ignore_reason(
+        dimmer.entity_id,
+        State(dimmer.entity_id, "off", {}),
+        State(dimmer.entity_id, "on", {"brightness": 77}),
+        Context(),
+    )
+
+    assert reason is None
 
 
 def test_fade_off_applies_acknowledgement_dip_and_schedules_fade(
