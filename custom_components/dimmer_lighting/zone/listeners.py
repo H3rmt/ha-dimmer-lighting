@@ -17,6 +17,23 @@ from ..roles.switches import handle_switch_change
 from .controller import ZoneController
 
 
+def _log_raw_event(
+    controller: ZoneController,
+    event: Event[EventStateChangedData],
+    role: str,
+) -> None:
+    """Log the complete incoming Home Assistant event before filtering it."""
+    if not controller.debug_raw_events:
+        return
+
+    DEBUG_LOGGER.info(
+        "[%s] RAW EVENT: role=%s event=%s",
+        controller.zone_name,
+        role,
+        event.as_dict(),
+    )
+
+
 def _log_ignored_event(
     controller: ZoneController,
     event: Event[EventStateChangedData],
@@ -74,6 +91,7 @@ def async_setup_listeners(
         @callback
         def _dimmer_changed(event: Event[EventStateChangedData]) -> None:
             """Log dimmer changes and delegate calculation to the controller."""
+            _log_raw_event(controller, event, "dimmer")
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
             if new_state is None:
@@ -83,6 +101,10 @@ def async_setup_listeners(
                 _log_ignored_event(
                     controller, event, "dimmer", f"new state is {new_state.state}"
                 )
+                return
+            block_reason = controller.input_event_block_reason(event.data["entity_id"])
+            if block_reason is not None:
+                _log_ignored_event(controller, event, "dimmer", block_reason)
                 return
             entry.async_create_background_task(
                 hass,
@@ -107,6 +129,7 @@ def async_setup_listeners(
         @callback
         def _switch_changed(event: Event[EventStateChangedData]) -> None:
             """Log switch changes and delegate them to the switch role."""
+            _log_raw_event(controller, event, "switch")
             old_state: State | None = event.data["old_state"]
             new_state: State | None = event.data["new_state"]
             if new_state is None:
@@ -119,6 +142,10 @@ def async_setup_listeners(
                 return
             if old_state is not None and old_state.state == new_state.state:
                 _log_ignored_event(controller, event, "switch", "state unchanged")
+                return
+            block_reason = controller.input_event_block_reason(event.data["entity_id"])
+            if block_reason is not None:
+                _log_ignored_event(controller, event, "switch", block_reason)
                 return
             entry.async_create_background_task(
                 hass,
@@ -142,6 +169,7 @@ def async_setup_listeners(
         @callback
         def _button_changed(event: Event[EventStateChangedData]) -> None:
             """Log button events and delegate configured presses."""
+            _log_raw_event(controller, event, "button")
             new_state: State | None = event.data["new_state"]
             if new_state is None:
                 _log_ignored_event(controller, event, "button", "missing new state")

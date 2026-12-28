@@ -42,6 +42,7 @@ def make_zone_controller():
         controller._light_entity = None
         controller._pending_dimmer_off_task = None
         controller._pending_fade_off_task = None
+        controller._blocked_inputs = {}
         controller.executor = SimpleNamespace(
             execute_light_plan=Mock(return_value=[]),
             execute_dimmer_plan=Mock(return_value=[]),

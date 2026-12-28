@@ -9,16 +9,18 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable
+import time
 
 from homeassistant.components.light import ColorMode, LightEntity
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.util.color import value_to_brightness
 
 from ..config import ButtonConfig, DimmerConfig, LightConfig, SwitchConfig
 from ..const import (
     CONF_DEBUG,
     CONF_DEBUG_IGNORED_EVENTS,
+    CONF_DEBUG_RAW_EVENTS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
     CONF_FADE_OFF_SECONDS,
     CONF_HOLD_DIM_AMOUNT,
@@ -36,13 +38,15 @@ from ..roles.lights import (
     calculate_light_brightness_pct,
     plan_light_actions,
 )
-from ..roles.switches import plan_switch_sync
+from ..roles.switches import SwitchPlanEntry, plan_switch_sync
 from ..utils import (
     brightness_percent,
     cancel_task,
     compare_brightness,
 )
 from ..zone.executer import Executor
+
+_INPUT_BLOCK_SECONDS = 1.0
 
 
 class ZoneController:
@@ -63,6 +67,7 @@ class ZoneController:
         # --- config options
         self.debug_enabled = entry.options.get(CONF_DEBUG, False)
         self.debug_ignored_events = entry.options.get(CONF_DEBUG_IGNORED_EVENTS, False)
+        self.debug_raw_events = entry.options.get(CONF_DEBUG_RAW_EVENTS, False)
         self.dimmer_off_delay_seconds = entry.options.get(
             CONF_DIMMER_OFF_DELAY_SECONDS, DEFAULT_DIMMER_OFF_DELAY_SECONDS
         )
@@ -114,6 +119,7 @@ class ZoneController:
 
         self._pending_dimmer_off_task: asyncio.Task[None] | None = None
         self._pending_fade_off_task: asyncio.Task[None] | None = None
+        self._blocked_inputs: dict[str, float] = {}
 
         self.executor = Executor(
             debug_enabled=self.debug_enabled,
@@ -295,10 +301,44 @@ class ZoneController:
         service_context = self._new_internal_context(context)
         calls: list[Awaitable] = []
         calls += self.executor.execute_light_plan(light_plan, context=service_context)
-        calls += self.executor.execute_dimmer_plan(dimmer_plan, context=service_context)
-        calls += self.executor.execute_switch_plan(switch_plan, context=service_context)
+        calls += self.executor.execute_dimmer_plan(
+            dimmer_plan,
+            context=service_context,
+            on_command=self._block_dimmer_input_after_command,
+        )
+        calls += self.executor.execute_switch_plan(
+            switch_plan,
+            context=service_context,
+            on_command=self._block_switch_input_after_command,
+        )
         await asyncio.gather(*calls)
         self.zone_brightness = pct
+
+    def _block_input_after_command(self, entity_id: str) -> None:
+        """Temporarily ignore state feedback from an entity we just commanded."""
+        self._blocked_inputs[entity_id] = time.monotonic() + _INPUT_BLOCK_SECONDS
+
+    def _block_dimmer_input_after_command(
+        self, entry: DimmerPlanEntry, state: State | None
+    ) -> None:
+        """Block dimmer feedback, except for a command turning it on from off."""
+        if state is not None and state.state == "off" and entry.target_pct is not None:
+            return
+        self._block_input_after_command(entry.entity_id)
+
+    def _block_switch_input_after_command(self, entry: SwitchPlanEntry) -> None:
+        """Block switch feedback after sending its state command."""
+        self._block_input_after_command(entry.entity_id)
+
+    def input_event_block_reason(self, entity_id: str) -> str | None:
+        """Return why an input event is blocked, clearing expired entries."""
+        expires_at = self._blocked_inputs.get(entity_id)
+        if expires_at is None:
+            return None
+        if expires_at <= time.monotonic():
+            self._blocked_inputs.pop(entity_id, None)
+            return None
+        return "entity recently commanded by controller"
 
     async def _async_delayed_dimmer_off(
         self, context: Context, dimmer_entity_id: str
@@ -312,6 +352,7 @@ class ZoneController:
             *self.executor.execute_dimmer_plan(
                 [DimmerPlanEntry(entity_id=dimmer_entity_id, target_pct=None)],
                 context=context,
+                on_command=self._block_dimmer_input_after_command,
             )
         )
 

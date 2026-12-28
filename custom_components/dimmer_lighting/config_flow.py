@@ -19,6 +19,7 @@ from homeassistant.helpers import selector
 from .const import (
     CONF_DEBUG,
     CONF_DEBUG_IGNORED_EVENTS,
+    CONF_DEBUG_RAW_EVENTS,
     CONF_DIMMER_OFF_DELAY_SECONDS,
     CONF_FADE_OFF_SECONDS,
     CONF_HOLD_DIM_AMOUNT,
@@ -34,6 +35,9 @@ OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Required(CONF_DEBUG, default=False): selector.BooleanSelector(),
         probatio.Required(CONF_DEBUG_IGNORED_EVENTS, default=False): (
+            selector.BooleanSelector()
+        ),
+        probatio.Required(CONF_DEBUG_RAW_EVENTS, default=False): (
             selector.BooleanSelector()
         ),
         probatio.Required(
@@ -137,6 +141,9 @@ class ZoneOptionsFlow(OptionsFlow):
                     CONF_DEBUG: self.config_entry.options.get(CONF_DEBUG, False),
                     CONF_DEBUG_IGNORED_EVENTS: self.config_entry.options.get(
                         CONF_DEBUG_IGNORED_EVENTS, False
+                    ),
+                    CONF_DEBUG_RAW_EVENTS: self.config_entry.options.get(
+                        CONF_DEBUG_RAW_EVENTS, False
                     ),
                     CONF_DIMMER_OFF_DELAY_SECONDS: self.config_entry.options.get(
                         CONF_DIMMER_OFF_DELAY_SECONDS,

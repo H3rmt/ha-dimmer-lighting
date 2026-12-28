@@ -81,6 +81,7 @@ def test_delayed_shutoff_executes_a_turn_off_plan(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [DimmerPlanEntry("light.dimmer", None)],
         context=context,
+        on_command=controller._block_dimmer_input_after_command,
     )
 
 
@@ -131,10 +132,12 @@ def test_apply_zone_level_builds_role_plans(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [DimmerPlanEntry("light.dimmer", 50)],
         context=service_context,
+        on_command=controller._block_dimmer_input_after_command,
     )
     controller.executor.execute_switch_plan.assert_called_once_with(
         [SwitchPlanEntry("light.switch", True)],
         context=service_context,
+        on_command=controller._block_switch_input_after_command,
     )
     assert service_context.parent_id == parent_context.id
     assert controller.zone_brightness == 50
@@ -196,7 +199,48 @@ def test_zero_level_does_not_sync_source_dimmer(make_zone_controller) -> None:
     controller.executor.execute_dimmer_plan.assert_called_once_with(
         [],
         context=controller.executor.execute_dimmer_plan.call_args.kwargs["context"],
+        on_command=controller._block_dimmer_input_after_command,
     )
+
+
+def test_dimmer_command_blocks_feedback_unless_turning_on_from_off(
+    make_zone_controller,
+) -> None:
+    controller = make_zone_controller()
+
+    controller._block_dimmer_input_after_command(
+        DimmerPlanEntry("light.dimmer", 50),
+        State("light.dimmer", "off", {}),
+    )
+    assert controller.input_event_block_reason("light.dimmer") is None
+
+    controller._block_dimmer_input_after_command(
+        DimmerPlanEntry("light.dimmer", 50),
+        State("light.dimmer", "on", {"brightness": 100}),
+    )
+    assert (
+        controller.input_event_block_reason("light.dimmer")
+        == "entity recently commanded by controller"
+    )
+
+
+def test_switch_command_blocks_feedback_for_one_second_then_expires(
+    make_zone_controller, monkeypatch
+) -> None:
+    clock = [100.0]
+    monkeypatch.setattr(controller_module.time, "monotonic", lambda: clock[0])
+    controller = make_zone_controller()
+
+    controller._block_switch_input_after_command(SwitchPlanEntry("light.switch", True))
+    assert controller._blocked_inputs["light.switch"] == 101.0
+    assert (
+        controller.input_event_block_reason("light.switch")
+        == "entity recently commanded by controller"
+    )
+
+    clock[0] = 101.0
+    assert controller.input_event_block_reason("light.switch") is None
+    assert "light.switch" not in controller._blocked_inputs
 
 
 def test_fade_off_applies_acknowledgement_dip_and_schedules_fade(

@@ -1,7 +1,7 @@
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 
-from homeassistant.core import Context, HomeAssistant
+from homeassistant.core import Context, HomeAssistant, State
 from homeassistant.exceptions import HomeAssistantError
 
 from ..const import DEBUG_LOGGER
@@ -65,13 +65,20 @@ class Executor:
         return calls
 
     def execute_dimmer_plan(
-        self, plan: list[DimmerPlanEntry], *, context: Context
+        self,
+        plan: list[DimmerPlanEntry],
+        *,
+        context: Context,
+        on_command: Callable[[DimmerPlanEntry, State | None], None] | None = None,
     ) -> list[Awaitable]:
         """Send the planned dimmer synchronization commands."""
         calls: list[Awaitable] = []
         for entry in plan:
-            if not self._needs_brightness_adjustment(entry.entity_id, entry.target_pct):
+            state = self.hass.states.get(entry.entity_id)
+            if not self._state_needs_brightness_adjustment(state, entry.target_pct):
                 continue
+            if on_command is not None:
+                on_command(entry, state)
             if entry.target_pct is None:
                 if self.debug_enabled:
                     DEBUG_LOGGER.info(
@@ -107,7 +114,11 @@ class Executor:
         return calls
 
     def execute_switch_plan(
-        self, plan: list[SwitchPlanEntry], *, context: Context
+        self,
+        plan: list[SwitchPlanEntry],
+        *,
+        context: Context,
+        on_command: Callable[[SwitchPlanEntry], None] | None = None,
     ) -> list[Awaitable]:
         """Send light-service commands for the configured switch lights."""
         calls: list[Awaitable] = []
@@ -115,6 +126,8 @@ class Executor:
             state = self.hass.states.get(entry.entity_id)
             if state is not None and state.state == ("on" if entry.on else "off"):
                 continue
+            if on_command is not None:
+                on_command(entry)
             if self.debug_enabled:
                 DEBUG_LOGGER.info(
                     "[%s] APPLY SWITCH: entity=%s on=%s",
@@ -147,7 +160,15 @@ class Executor:
         self, entity_id: str, target_pct: float | None
     ) -> bool:
         """Return whether an entity differs from its planned on/off brightness."""
-        state = self.hass.states.get(entity_id)
+        return self._state_needs_brightness_adjustment(
+            self.hass.states.get(entity_id), target_pct
+        )
+
+    @staticmethod
+    def _state_needs_brightness_adjustment(
+        state: State | None, target_pct: float | None
+    ) -> bool:
+        """Compare a captured state with its planned on/off brightness."""
         if target_pct is None:
             return state is None or state.state != "off"
         if state is None or state.state != "on":

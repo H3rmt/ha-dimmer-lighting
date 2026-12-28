@@ -74,6 +74,32 @@ def test_execute_dimmer_plan_only_adjusts_different_states():
     assert async_call.await_count == 1
 
 
+def test_execute_dimmer_plan_reports_commands_and_pre_command_states():
+    states = {
+        "light.off": State("light.off", "off", {}),
+        "light.on": State("light.on", "on", {"brightness": 255}),
+    }
+    executor, _async_call = make_executor(states)
+    recorded = []
+
+    calls = executor.execute_dimmer_plan(
+        [
+            DimmerPlanEntry("light.off", 50),
+            DimmerPlanEntry("light.on", 50),
+            DimmerPlanEntry("light.missing", 50),
+        ],
+        context=Context(),
+        on_command=lambda plan_entry, state: recorded.append((plan_entry, state)),
+    )
+
+    assert recorded == [
+        (DimmerPlanEntry("light.off", 50), states["light.off"]),
+        (DimmerPlanEntry("light.on", 50), states["light.on"]),
+        (DimmerPlanEntry("light.missing", 50), None),
+    ]
+    asyncio.run(await_calls(calls))
+
+
 def test_execute_switch_plan_only_adjusts_different_states():
     executor, async_call = make_executor(
         {
@@ -95,3 +121,17 @@ def test_execute_switch_plan_only_adjusts_different_states():
     assert len(calls) == 2
     asyncio.run(await_calls(calls))
     assert async_call.await_count == 2
+
+
+def test_execute_switch_plan_reports_only_commands_that_will_be_sent():
+    executor, _async_call = make_executor({"light.on": State("light.on", "on", {})})
+    recorded = []
+
+    calls = executor.execute_switch_plan(
+        [SwitchPlanEntry("light.on", True), SwitchPlanEntry("light.off", False)],
+        context=Context(),
+        on_command=recorded.append,
+    )
+
+    assert recorded == [SwitchPlanEntry("light.off", False)]
+    asyncio.run(await_calls(calls))

@@ -126,7 +126,11 @@ fallback when no dimmer or switch state is readable.
 
 When zone debugging is enabled, diagnostic messages use the
 `custom_components.dimmer_lighting.debug` logger and appear in Home Assistant's
-system log.
+system log. To inspect incoming state-change events before the integration
+filters them, enable **Log raw incoming events** in the zone options. Raw event
+records include the old and new states, event origin, and context. Feedback from
+commanded dimmers and switches is ignored for one second; dimmers commanded on
+from off are not added to that temporary block list.
 
 ## Developer tooling
 
